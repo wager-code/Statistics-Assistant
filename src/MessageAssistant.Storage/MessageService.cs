@@ -46,7 +46,8 @@ public sealed partial class MessageService(MessageStore store)
         return new(Guid.NewGuid().ToString("N"), TextIdentity.Fingerprint(group, raw, origin), group, raw,
             origin, DateTimeOffset.Now, decision, decision);
     }
-    public MessageRecord Review(string id, ReviewStatus status, string? category, string? numbers, string? amount, string? note, bool remember, TargetKind kind = TargetKind.Number)
+    public MessageRecord Review(string id, ReviewStatus status, string? category, string? numbers, string? amount, string? note, bool remember, TargetKind kind = TargetKind.Number,
+        BetMarket? market = null, BetPlay? play = null)
     {
         var before = store.Find(id) ?? throw new InvalidOperationException("记录不存在，请刷新。");
         Recognition current;
@@ -59,10 +60,15 @@ public sealed partial class MessageService(MessageStore store)
         else if (status == ReviewStatus.Returned) current = Recognition.Unknown("人工判断：当前结果不够明确，退回未归类。原文已保留。");
         else if (status == ReviewStatus.Corrected)
         {
+            var context = BetContext.For(before);
+            if ((market.HasValue && !Enum.IsDefined(market.Value)) || (play.HasValue && !Enum.IsDefined(play.Value)))
+                throw new ArgumentException("请选择有效的开奖类别和玩法。");
             if (string.IsNullOrWhiteSpace(category) || category.Trim().Length > 80) throw new ArgumentException("请填写 1–80 字的分类名称。");
             if (!string.IsNullOrWhiteSpace(numbers) || !string.IsNullOrWhiteSpace(amount))
-                current = NumberAmountParser.ParseCorrection(numbers ?? "", amount ?? "", kind, before.Current.SourceLabel) with { Category = category.Trim() };
-            else current = new(category.Trim(), RecognitionMethod.Manual, "人工指定类别；未提取号码或金额。", [], [], []);
+                current = NumberAmountParser.ParseCorrection(numbers ?? "", amount ?? "", kind, before.Current.SourceLabel,
+                    market ?? context.Market, play ?? context.Play) with { Category = category.Trim() };
+            else current = new(category.Trim(), RecognitionMethod.Manual, "人工指定类别；未提取号码或金额。", [], [], [],
+                Market: market ?? context.Market, Play: play ?? context.Play);
         }
         else throw new ArgumentException("不支持的复核操作。");
         if (note?.Length > 1000) throw new ArgumentException("复核备注不超过 1000 字。");
