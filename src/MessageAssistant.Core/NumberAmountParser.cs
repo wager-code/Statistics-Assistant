@@ -18,7 +18,6 @@ public static class NumberAmountParser
     private static readonly Regex Buy = Pattern(@"(?<numbers>[0-9]{1,4})\s*号?\s*买\s*" + Amount);
     private static readonly Regex Tail = Pattern(@"(?<numbers>[0-9](?:[\s.,，、;；\-]+[0-9])*)\s*尾\s*各\s*" + Amount);
     private static readonly Regex Trailing = Pattern(@"(?<numbers>[0-9]{1,4}(?:\s*[,，]\s*[0-9]{1,4})+)\s*[,，][ \t]+(?<amount>[1-9][0-9]{0,8}(?:\.[0-9]{1,2})?)\s*(?<unit>元|米)?");
-    private static readonly Regex Prefix = new(@"\A\s*(?<label>门特|平特|门)[\s,，:：]*", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
     private static readonly Regex Number = new(@"[0-9]{1,4}", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     public static Recognition Parse(string raw)
@@ -32,9 +31,7 @@ public static class NumberAmountParser
         if (string.IsNullOrWhiteSpace(raw)) return Recognition.Unknown("请输入一条消息。");
         if (raw.Length > MaxInputLength) return Recognition.Unknown("文本超过 32768 字符，请拆分后测试。");
         var normalized = raw.Normalize(NormalizationForm.FormKC);
-        var prefix = Prefix.Match(normalized);
-        string? label = prefix.Success ? prefix.Groups["label"].Value : null;
-        string body = prefix.Success ? normalized[prefix.Length..] : normalized;
+        var (context, body, label) = BetContext.ReadPrefix(normalized);
         var kind = TargetKind.Number;
         string format = "编号清单＋各＋金额";
         var match = Tail.Match(body);
@@ -63,19 +60,23 @@ public static class NumberAmountParser
         string evidence = $"完整匹配：{format}；{numbers.Length} 个{(kind == TargetKind.TailGroup ? "尾组" : "号码")}；原文金额 {amountText}，解析为 {amount.ToString("0.##", CultureInfo.InvariantCulture)} 元。";
         if (unit == "米") evidence += " 按已确认规则将“米”解释为元。";
         if (label is not null) evidence += $" 保留原文标签“{label}”，未改写标签含义。";
+        evidence += $" 统计类别：{context.Display}；未写类别默认澳门，普通号码未写特默认平码；平特单独保留。";
         return new(kind == TargetKind.TailGroup ? "尾数组与单项金额" : "号码与单项金额", RecognitionMethod.NumberAndAmount,
-            evidence, [], numbers.Select(n => new NumberAmount(n, amount, kind)).ToArray(), warnings.ToArray(), label, unit);
+            evidence, [], numbers.Select(n => new NumberAmount(n, amount, kind)).ToArray(), warnings.ToArray(), label, unit, context.Market, context.Play);
     }
 
-    public static Recognition ParseCorrection(string numbers, string amount, TargetKind kind = TargetKind.Number, string? label = null)
+    public static Recognition ParseCorrection(string numbers, string amount, TargetKind kind = TargetKind.Number, string? label = null,
+        BetMarket? market = null, BetPlay? play = null)
     {
         if (kind == TargetKind.TailGroup) numbers = numbers.Replace("尾组", "").Replace("尾", "");
         var result = Parse(numbers.Trim() + (kind == TargetKind.TailGroup ? "尾各" : "各") + amount.Trim());
         if (!result.IsRecognized) throw new ArgumentException(result.Evidence);
-        return result with { Method = RecognitionMethod.Manual, Evidence = "人工填写并确认的清单与单项金额。", SourceLabel = label };
+        return result with { Method = RecognitionMethod.Manual, Evidence = "人工填写并确认的清单、单项金额与开奖类别/玩法。", SourceLabel = label,
+            Market = market ?? result.Market, Play = play ?? result.Play };
     }
 
-    public static bool HasValidTargets(Recognition result) => result.Items.All(item => item.Amount > 0 && item.Amount <= MaxAmount && decimal.Round(item.Amount, 2) == item.Amount &&
+    public static bool HasValidTargets(Recognition result) => (result.Market is null || Enum.IsDefined(result.Market.Value))
+        && (result.Play is null || Enum.IsDefined(result.Play.Value)) && result.Items.All(item => item.Amount > 0 && item.Amount <= MaxAmount && decimal.Round(item.Amount, 2) == item.Amount &&
         int.TryParse(item.Number, out int n) && (item.Kind == TargetKind.Number ? n is >= 1 and <= 49 : item.Kind == TargetKind.TailGroup && n is >= 0 and <= 9));
 
     private static bool TryAmount(string text, out decimal amount)

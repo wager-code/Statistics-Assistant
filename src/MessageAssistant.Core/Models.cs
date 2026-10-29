@@ -17,7 +17,8 @@ public sealed record NumberAmount(string Number, decimal Amount, TargetKind Kind
     public string Display => $"{TargetDisplay}  →  {AmountDisplay}";
 }
 public sealed record Recognition(string? Category, RecognitionMethod Method, string Evidence,
-    string[] Keywords, NumberAmount[] Items, string[] Warnings, string? SourceLabel = null, string? SourceUnit = null)
+    string[] Keywords, NumberAmount[] Items, string[] Warnings, string? SourceLabel = null, string? SourceUnit = null,
+    BetMarket? Market = null, BetPlay? Play = null)
 {
     public bool IsRecognized => !string.IsNullOrWhiteSpace(Category);
     public static Recognition Unknown(string reason) => new(null, RecognitionMethod.None, reason, [], [], []);

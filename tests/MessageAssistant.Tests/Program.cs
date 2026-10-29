@@ -348,5 +348,6 @@ Test("Old JSON records default to concrete number kind", () =>
 Console.WriteLine($"Manual-input prototype tests: {passed} passed, {failed} failed. Synthetic fixtures only; no Windows notifications.");
 OverviewTests.Run(Test, Check, Throws, Fresh);
 NumberBoardTests.Run(Test, Check, Throws, Fresh);
+MarketWorkbookTests.Run(Test, Check, Throws, Fresh);
 Console.WriteLine($"All assistant tests: {passed} passed, {failed} failed. No WeChat integration test.");
 return failed == 0 ? 0 : 1;

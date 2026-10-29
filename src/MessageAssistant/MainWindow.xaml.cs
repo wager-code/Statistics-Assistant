@@ -19,7 +19,7 @@ public sealed partial class MainWindow : Window
     private string? _selectedId, _lastSavedId, _ruleId;
     private string _editorCategory = "", _editorNumbers = "", _editorAmount = "";
     private string? _syntheticText, _previewContext;
-    private int _editorKind;
+    private int _editorKind, _editorMarket, _editorPlay;
     private IReadOnlyList<MessageRecord> _shown = [];
 
     public MainWindow(string? dataDirectory, string? startupError = null,bool enableLiveReceiver=true)
@@ -126,7 +126,8 @@ public sealed partial class MainWindow : Window
     }
     private void DisplayPreview(Recognition result)
     {
-        PreviewCategory.Text = result.Summary + (result.SourceLabel is null ? "" : " · " + result.SourceLabel);
+        PreviewCategory.Text = result.Summary + (result.Market.HasValue && result.Play.HasValue ? " · " + new BetContext(result.Market.Value, result.Play.Value).Display
+            : result.SourceLabel is null ? "" : " · " + result.SourceLabel);
         PreviewEvidence.Text = $"方式：{MethodName(result.Method)}\n{result.Evidence}";
         PreviewWarnings.Text = string.Join("\n", result.Warnings);
         PreviewItems.ItemsSource = result.Items;
@@ -216,7 +217,7 @@ public sealed partial class MainWindow : Window
     private void DisplayDetail(MessageRecord message)
     {
         _selectedId = message.Id;
-        DetailTitle.Text = message.Heading; DetailMetadata.Text = message.Metadata;
+        DetailTitle.Text = message.Heading; DetailMetadata.Text = message.Metadata + " · " + BetContext.For(message).Display;
         DetailRaw.Text = message.RawText;
         DetailAutomatic.Text = $"原自动结果：{message.Automatic.Summary} / {MethodName(message.Automatic.Method)}\n原自动字段：{ItemSummary(message.Automatic)}\n当前结果：{message.Current.Summary} / {message.ReviewLabel}";
         DetailEvidence.Text = message.Current.Evidence + (message.Current.Warnings.Length > 0 ? "\n" + string.Join("\n", message.Current.Warnings) : "");
@@ -226,6 +227,9 @@ public sealed partial class MainWindow : Window
         CorrectionAmount.Text = message.Current.Items.FirstOrDefault()?.Amount.ToString("0.##", CultureInfo.InvariantCulture) ?? "";
         CorrectionKind.SelectedIndex = message.Current.Items.FirstOrDefault()?.Kind == TargetKind.TailGroup ? 1 : 0;
         _editorKind = CorrectionKind.SelectedIndex;
+        var context = BetContext.For(message);
+        CorrectionMarket.SelectedIndex = (int)context.Market; CorrectionPlay.SelectedIndex = (int)context.Play;
+        _editorMarket = CorrectionMarket.SelectedIndex; _editorPlay = CorrectionPlay.SelectedIndex;
         _editorCategory = CorrectionCategory.Text; _editorNumbers = CorrectionNumbers.Text; _editorAmount = CorrectionAmount.Text;
         ReviewNote.Text = message.ReviewNote ?? ""; RememberCheck.IsChecked = false;
         var history = Store.History(message.Id);
@@ -237,10 +241,12 @@ public sealed partial class MainWindow : Window
     private string SelectedId => _selectedId ?? throw new InvalidOperationException("请先选择一条消息。");
     private void ApplyReview(ReviewStatus status)
     {
-        if (status == ReviewStatus.Confirmed && (CorrectionCategory.Text != _editorCategory || CorrectionNumbers.Text != _editorNumbers || CorrectionAmount.Text != _editorAmount || CorrectionKind.SelectedIndex != _editorKind))
+        if (status == ReviewStatus.Confirmed && (CorrectionCategory.Text != _editorCategory || CorrectionNumbers.Text != _editorNumbers || CorrectionAmount.Text != _editorAmount || CorrectionKind.SelectedIndex != _editorKind
+            || CorrectionMarket.SelectedIndex != _editorMarket || CorrectionPlay.SelectedIndex != _editorPlay))
             throw new InvalidOperationException("你修改了字段，请点击“保存人工纠正”，避免确认未保存的内容。");
         var message = Service.Review(SelectedId, status, CorrectionCategory.Text, CorrectionNumbers.Text,
-            CorrectionAmount.Text, ReviewNote.Text, RememberCheck.IsChecked == true, CorrectionKind.SelectedIndex == 1 ? TargetKind.TailGroup : TargetKind.Number);
+            CorrectionAmount.Text, ReviewNote.Text, RememberCheck.IsChecked == true, CorrectionKind.SelectedIndex == 1 ? TargetKind.TailGroup : TargetKind.Number,
+            (BetMarket)CorrectionMarket.SelectedIndex, (BetPlay)CorrectionPlay.SelectedIndex);
         UpdateCounts(); NavigateTo(message);
         Show(status switch { ReviewStatus.Confirmed => "已标记为人工确认正确。", ReviewStatus.Corrected => "人工纠正已保存，原始文本和原自动结果仍保留。", _ => "已退回未归类，原文保留。" });
     }

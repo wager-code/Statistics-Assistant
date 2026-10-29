@@ -15,30 +15,43 @@ namespace MessageAssistant;
 public sealed partial class MainWindow
 {
     private NumberBoardSnapshot? _numberBoardSnapshot;
-    private bool _boardAdding, _boardDeleting;
+    private bool _boardAdding, _boardDeleting, _boardPartitionRendering;
     private static SolidColorBrush BoardColor(byte gray) => new(ColorHelper.FromArgb(255, gray, gray, gray));
     private void RenderNumberBoard(NumberBoardSnapshot snapshot)
     {
         _numberBoardSnapshot = snapshot;
-        BoardTotal.Text = NumberBoardCsv.Money(snapshot.NumberAmount);
+        var previousContext = (BoardPartitionBox.SelectedItem as NumberBoardPartition)?.Context ?? new BetContext(BetMarket.Macau, BetPlay.Flat);
+        _boardPartitionRendering = true;
+        BoardPartitionBox.ItemsSource = snapshot.Partitions;
+        BoardPartitionBox.SelectedItem = snapshot.Partitions.FirstOrDefault(p => p.Context == previousContext);
+        _boardPartitionRendering = false;
         BoardMessages.ItemsSource = snapshot.Recent.Reverse().ToArray();
         BoardEmpty.Visibility = snapshot.Keys.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         BoardCount.Text = $"已添加消息 · {snapshot.Keys.Count} 条";
         BoardScopeText.Text = snapshot.Filter.Label + " · " + (snapshot.Filter.Window is null ? "全部时间" : OverviewTime.Describe(snapshot.Filter.Window))
             + " · " + (snapshot.Filter.Group.Length == 0 ? "全部群组" : "群组包含：" + snapshot.Filter.Group)
             + (snapshot.Filter.IncludeSynthetic ? " · 含演示数据" : " · 排除演示数据");
-        BoardSummary.Text = $"已计入 {snapshot.IncludedMessages} 条，未计入 {snapshot.ExcludedMessages} 条。"
+        BoardSummary.Text = $"全部分类已计入 {snapshot.IncludedMessages} 条，未计入 {snapshot.ExcludedMessages} 条；金额共 {NumberBoardCsv.Money(snapshot.CombinedAmount)} 元。"
             + (snapshot.Keys.Count > 100 ? "列表显示最近100条，累计包含范围内全部消息。" : "点击原文查看识别字段与人工复核。");
         BoardClearButton.IsEnabled = snapshot.Keys.Count > 0 && !_boardDeleting;
         BoardCopyButton.IsEnabled = !_overviewLoading;
-        DrawNumberCells(NumberGrid, snapshot.Numbers, false);
-        BoardTailPanel.Visibility = snapshot.TailAmount > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (snapshot.TailAmount > 0)
-        {
-            DrawNumberCells(TailGrid, snapshot.Tails.Where(t => t.Amount > 0).ToArray(), true);
-            BoardTailSummary.Text = $"尾组金额 {NumberBoardCsv.Money(snapshot.TailAmount)} 元 · 号码及尾组共 {NumberBoardCsv.Money(snapshot.CombinedAmount)} 元";
-        }
+        RenderBoardPartition();
         UpdateBoardInputState();
+    }
+    private void BoardPartitionChanged(object sender, SelectionChangedEventArgs args)
+    { if (_initialized && !_boardPartitionRendering) RenderBoardPartition(); }
+    private void RenderBoardPartition()
+    {
+        if (BoardPartitionBox.SelectedItem is not NumberBoardPartition partition) return;
+        BoardNumberTitle.Text = partition.Display + " · 01—49";
+        BoardTotal.Text = NumberBoardCsv.Money(partition.NumberAmount);
+        DrawNumberCells(NumberGrid, partition.Numbers, false);
+        BoardTailPanel.Visibility = partition.TailAmount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (partition.TailAmount > 0)
+        {
+            DrawNumberCells(TailGrid, partition.Tails.Where(t => t.Amount > 0).ToArray(), true);
+            BoardTailSummary.Text = $"{partition.Display} · 尾组金额 {NumberBoardCsv.Money(partition.TailAmount)} 元 · 号码及尾组共 {NumberBoardCsv.Money(partition.CombinedAmount)} 元";
+        }
     }
     private static void DrawNumberCells(Grid grid, IReadOnlyList<NumberTotal> items, bool tails)
     {
@@ -90,7 +103,7 @@ public sealed partial class MainWindow
     {
         var snapshot = _numberBoardSnapshot;
         if (snapshot is not null && snapshot.Keys.Count > 0)
-            await DeleteBoardRowsAsync(snapshot.Keys, $"清空当前范围的 {snapshot.Keys.Count} 条消息？");
+            await DeleteBoardRowsAsync(snapshot.Keys, $"清空当前范围全部分类的 {snapshot.Keys.Count} 条消息？");
     }
     private async Task DeleteBoardRowsAsync(IReadOnlyList<MessageKey> keys, string title)
     {
@@ -123,9 +136,22 @@ public sealed partial class MainWindow
         var snapshot = _numberBoardSnapshot; if (snapshot is null || _overviewLoading) return;
         try
         {
-            var file = await Picker("号码金额累计", ".csv", "CSV 累计表").PickSaveFileAsync();
+            var file = await Picker("分类号码金额累计", ".csv", "CSV 累计表").PickSaveFileAsync();
             if (file is not null) { await FileIO.WriteTextAsync(file, NumberBoardCsv.Write(snapshot), Windows.Storage.Streams.UnicodeEncoding.Utf8); BoardAction.Text = "已保存当前范围的金额累计 CSV。"; }
         }
         catch (Exception ex) { BoardAction.Text = "保存失败：0x" + ex.HResult.ToString("X8"); }
+    }
+    private async void BoardWorkbookExportClick(object sender, RoutedEventArgs args)
+    {
+        var snapshot = _numberBoardSnapshot; if (snapshot is null || _overviewLoading) return;
+        try
+        {
+            var file = await Picker("分类号码金额统计", ".xlsx", "Excel 工作簿").PickSaveFileAsync();
+            if (file is null) return;
+            var bytes = await Task.Run(() => NumberBoardWorkbook.Write(snapshot));
+            await FileIO.WriteBytesAsync(file, bytes);
+            BoardAction.Text = $"已保存Excel：当前范围全部分类、49号汇总、尾组及 {snapshot.ExportRows.Count} 条消息明细。";
+        }
+        catch (Exception ex) { BoardAction.Text = ex is InvalidOperationException ? ex.Message : "Excel导出失败：0x" + ex.HResult.ToString("X8"); }
     }
 }
