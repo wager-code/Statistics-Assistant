@@ -6,13 +6,14 @@ public sealed partial class MainWindow
     public async Task<object> RunMonitorSmokeAsync(string directory)
     {
         if(!Root.IsLoaded){var ready=new TaskCompletionSource();Microsoft.UI.Xaml.RoutedEventHandler? loaded=null;loaded=(_,_)=>{Root.Loaded-=loaded;ready.TrySetResult();};Root.Loaded+=loaded;await ready.Task;}
-        if(Store.Stats().Total!=0||Store.MonitorTargets().Length!=0)throw new InvalidOperationException("监控页面自检需要空的隔离数据库。");
-        SelectPage("monitors");var result=MonitorPage.RunSyntheticSmoke();
+        if(captureEnabled||Store.Stats().Total!=0||Store.MonitorTargets().Length!=0)throw new InvalidOperationException("监控页面自检需要空的隔离数据库和关闭真实接收。");
+        if(Navigation.Items.OfType<Microsoft.UI.Xaml.Controls.ListBoxItem>().Single(x=>x.Tag?.ToString()=="receive").Visibility!=Microsoft.UI.Xaml.Visibility.Collapsed)throw new InvalidOperationException("Advanced receive diagnostics leaked into default navigation");
+        SelectPage("monitors");var result=MonitorPage.RunSyntheticSmoke();var automatic=await MonitorPage.RunAutomaticDirectorySmokeAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1380,1200));await Task.Delay(200);await CaptureRootAsync(directory,"monitor-groups-wide.png");
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1040,1200));await Task.Delay(200);await CaptureRootAsync(directory,"monitor-groups-compact.png");
         MonitorPage.ShowPrivatePreview();await Task.Delay(200);await CaptureRootAsync(directory,"monitor-private-compact.png");
         var toggles=await MonitorPage.RunToggleIsolationSmokeAsync();
-        return new{Success=true,Monitors=result,ToggleIsolation=toggles,MainDatabaseRecords=Store.Stats().Total,SyntheticOnly=true};
+        return new{Success=true,Monitors=result,AutomaticDirectory=automatic,ToggleIsolation=toggles,MainDatabaseRecords=Store.Stats().Total,SyntheticOnly=true};
     }
     public async Task<object> RunReceiveSmokeAsync(string directory)
     {

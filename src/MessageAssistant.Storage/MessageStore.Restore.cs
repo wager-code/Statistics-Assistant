@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 namespace MessageAssistant.Storage;
 public sealed partial class MessageStore
 {
-    public string RestoreBackup(string sourcePath)
+    public string RestoreBackup(string sourcePath, bool resumeConfiguredReception = false)
     {
         if (AutoReceiveConfiguredGroups()) throw new InvalidOperationException("请先关闭自动接收，并等待接收停止后再恢复。");
         sourcePath = Path.GetFullPath(sourcePath);
@@ -19,7 +19,9 @@ public sealed partial class MessageStore
                 source.Open(); ValidateBackup(source); target.Open(); source.BackupDatabase(target);
             }
             var candidate = new MessageStore(staging);
-            candidate.SaveAutoReceiveConfiguredGroups(false); // Restoring never grants background collection.
+            // The normal UI confirms replacement of the saved group configuration
+            // and resumes it automatically. Diagnostic callers keep reception off.
+            candidate.SaveAutoReceiveConfiguredGroups(resumeConfiguredReception);
             foreach (var target in candidate.MonitorTargets()) MonitorTarget.Validate(target);
             string preserved = DatabasePath + ".before-restore-" + Guid.NewGuid().ToString("N") + ".db";
             Backup(preserved);

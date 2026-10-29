@@ -7,7 +7,7 @@ public sealed record MonitorTarget(ConversationKind Kind,string TargetId,string 
     public string? LocalAlias {get;init;}
     public string Key=>$"{Kind}:{TargetId}";
     public bool IsEnabled=>Preference==MonitorPreference.Enabled;
-    public string Heading=>!string.IsNullOrWhiteSpace(LocalAlias)?LocalAlias:!string.IsNullOrWhiteSpace(DisplayName)?DisplayName:Kind==ConversationKind.Group?"群名待补全":"未备注的私聊用户";
+    public string Heading=>!string.IsNullOrWhiteSpace(LocalAlias)?LocalAlias:!string.IsNullOrWhiteSpace(DisplayName)?DisplayName:Kind==ConversationKind.Group?"群名未获取":"未备注的私聊用户";
     public string Detail=>$"{TargetId} · {(Preference==MonitorPreference.Enabled?"配置已开启":Preference==MonitorPreference.Paused?"配置已暂停":"配置已关闭")} · {(Source=="LoginSessionIds"?"最近会话ID":Source=="ClientContactObservation"?"联系人缓存":Source=="Synthetic"?"合成数据":"手动配置")}";
     // Saved intent never claims a receiver is active. Each live connection needs its own consent/session.
     public string ReceptionStatus=>Preference==MonitorPreference.Enabled?"等待本次接收验证；保存开关不等于正在采集":"不采集";

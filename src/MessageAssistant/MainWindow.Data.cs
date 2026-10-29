@@ -66,12 +66,14 @@ public sealed partial class MainWindow
         try
         {
             var file=await OpenPicker(".db").PickSingleFileAsync();if(file is null)return;
-            var choice=await new ContentDialog { XamlRoot=Root.XamlRoot,Title="恢复这份数据库备份？",Content="将先停止接收并备份当前数据，再替换消息、规则、人工经验和群配置。恢复后自动接收保持关闭。请选择本软件的备份，不要选择微信数据库。",PrimaryButtonText="停止接收并恢复",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close }.ShowAsync();
+            var choice=await new ContentDialog { XamlRoot=Root.XamlRoot,Title="恢复这份数据库备份？",Content="将先暂停接收并备份当前数据，再替换消息、规则、人工经验和群配置。恢复后自动连接备份中已开启的群。请选择本软件的备份，不要选择微信数据库。",PrimaryButtonText="备份当前数据并恢复",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close }.ShowAsync();
             if(choice!=ContentDialogResult.Primary)return;
             await StopForDataRestoreAsync();
-            string preserved=Store.RestoreBackup(file.Path);
+            string preserved;
+            try{preserved=Store.RestoreBackup(file.Path,resumeConfiguredReception:captureEnabled);}
+            finally{if(captureEnabled){Store.SaveAutoReceiveConfiguredGroups(true);_ = PollCaptureAsync();}}
             MonitorPage.Configure(Store);UpdateCounts();RefreshRules();_selectedId=null;_lastSavedId=null;ClearInspector();importRows=null;CommitImportButton.IsEnabled=false;ImportPreviewList.ItemsSource=null;
-            Show("恢复完成。自动接收保持关闭，请核对群配置后开启。恢复前的数据已保存到："+preserved);
+            Show("恢复完成，正在自动连接已开启的群。恢复前的数据已保存到："+preserved);
         }
         catch(Exception ex){Show(ex is ArgumentException or InvalidOperationException or InvalidDataException?ex.Message:$"恢复未完成（0x{ex.HResult:X8}）；请保留原数据库和备份。",true);}
     }

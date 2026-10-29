@@ -31,11 +31,12 @@ public sealed partial class MainWindow : Window
             _service = new MessageService(_store);
         }
         InitializeComponent();
-        Title = "消息识别助手 · 核对与追溯 V0.10";
+        Title = "消息识别助手 · 自动接收 V0.10.1";
         Closed += (_,_) => {ReceivePage.Shutdown();MonitorPage.Shutdown();AuditPage.Shutdown();};
         AuditPage.Changed += () => { UpdateCounts(); };
         AuditPage.OpenRecord += (message,filter) => OpenOverviewRecords("all",filter,message);
         AuditPage.ExportRequested += (snapshot,extension) => _ = ExportAuditAsync(snapshot,extension);
+        MonitorPage.DiagnosticsRequested += () => SelectPage("receive");
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1380, 950));
         _initialized = true;
         DispatcherQueue.TryEnqueue(ApplyAdaptiveLayout);
@@ -65,6 +66,7 @@ public sealed partial class MainWindow : Window
     private void SelectPage(string page)
     {
         var item = Navigation.Items.OfType<ListBoxItem>().Single(i => i.Tag?.ToString() == page);
+        if(page=="receive")item.Visibility=Visibility.Visible;
         if (ReferenceEquals(Navigation.SelectedItem, item)) ShowPage(page);
         else Navigation.SelectedItem = item;
     }
@@ -82,8 +84,8 @@ public sealed partial class MainWindow : Window
         MonitorPage.Visibility = _page == "monitors" ? Visibility.Visible : Visibility.Collapsed;
         AuditPage.Visibility = _page == "audit" ? Visibility.Visible : Visibility.Collapsed;
         if (_page=="audit") { GlobalStatsStrip.Visibility=Visibility.Collapsed; PageTitle.Text="核对与追溯"; PageSubtitle.Text="区分机器识别、人工复核与报告状态，保留原始依据。"; if(_store is not null)AuditPage.Configure(Store,_overviewSnapshot?.Filter ?? new(OverviewTime.Day(OverviewTime.LocalNow.Date),"今天")); return; }
-        if(_page=="monitors"){GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="群聊与私聊监控";PageSubtitle.Text="获取群目录，分别配置群聊和指定用户的私聊。";return;}
-        if (_page=="receive") { GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="接收验证";PageSubtitle.Text="原生自检、来源标记与人工抽查；真实接入尚待验证。";return; }
+        if(_page=="monitors"){GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="监控群";PageSubtitle.Text="自动连接微信，只需选择要接收的群。";return;}
+        if (_page=="receive") { GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="高级接收诊断";PageSubtitle.Text="实验和故障排查工具，日常接收无需操作。";return; }
         PageTitle.Text = _page switch { "overview" => "消息总览", "messages" => "消息中心", "recognized" => "已识别消息", "unknown" => "未归类消息", "rules" => "分类规则", "data" => "本地数据", _ => "输入识别" };
         PageSubtitle.Text = _page switch
         {

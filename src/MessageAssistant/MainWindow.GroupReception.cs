@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         captureTimer.Tick+=async(_,_)=>await PollCaptureAsync();
         captureRefresh.Tick+=async(_,_)=>{captureRefresh.Stop();if(captureClosed)return;UpdateCounts();if(_page=="overview")await RefreshOverviewAsync();else if(_page=="audit")await AuditPage.RefreshForDataAsync();else if(IsMessagePage)RefreshMessages();};
         Closed+=(_,_)=>ShutdownGroupReception();
-        if(captureEnabled){try{capturePlan=new(captureAppStarted);capturePlan.Reconcile(Store.MonitorTargets(),Store.AutoReceiveConfiguredGroups(),DateTimeOffset.UtcNow);}catch(Exception ex){capturePlan=null;SetCaptureState("监控配置未就绪："+SafeReceiveError(ex),[],ReceptionPhase.Faulted);}captureTimer.Start();_ = PollCaptureAsync();}else SetCaptureState("验收窗口：自动接收关闭",[],ReceptionPhase.Diagnostic);
+        if(captureEnabled){try{Store.SaveAutoReceiveConfiguredGroups(true);capturePlan=new(captureAppStarted);capturePlan.Reconcile(Store.MonitorTargets(),true,DateTimeOffset.UtcNow);}catch(Exception ex){capturePlan=null;SetCaptureState("监控配置未就绪："+SafeReceiveError(ex),[],ReceptionPhase.Faulted);}captureTimer.Start();_ = PollCaptureAsync();}else SetCaptureState("验收窗口：自动接收关闭",[],ReceptionPhase.Diagnostic);
     }
     private void ReconcileCapture()
     {
@@ -40,11 +40,14 @@ public sealed partial class MainWindow
     {
         if(capturePolling||captureClosed||!captureEnabled)return;capturePolling=true;
         try{
-            if(captureRun is{IsCompleted:false}){ReconcileCapture();return;}
-            if(!Store.AutoReceiveConfiguredGroups()){SetCaptureState("在群聊与私聊页面开启自动接收后恢复；不补录停用期间消息。",[],ReceptionPhase.Disabled);return;}
-            var targets=Store.MonitorTargets();if(!targets.Any(x=>x.Kind==ConversationKind.Group&&x.IsEnabled&&x.Source!="Synthetic")){SetCaptureState("请在群聊与私聊页面开启需要监控的群。",[],ReceptionPhase.NoGroups);return;}
-            int pid=await Task.Run(()=>{var ids=new List<int>();foreach(var process in Process.GetProcessesByName("Weixin"))using(process){if(process.Modules.Cast<ProcessModule>().Any(m=>m.ModuleName.Equals("Weixin.dll",StringComparison.OrdinalIgnoreCase)))ids.Add(process.Id);}return ids.Count==1?ids[0]:0;});
+            if(!Store.AutoReceiveConfiguredGroups()){SetCaptureState("正在处理本地数据，接收暂时暂停。",[],ReceptionPhase.Disabled);return;}
+            var client=await Task.Run(()=>{var ids=new List<(int Pid,long Started)>();foreach(var process in Process.GetProcessesByName("Weixin"))using(process){if(process.Modules.Cast<ProcessModule>().Any(m=>m.ModuleName.Equals("Weixin.dll",StringComparison.OrdinalIgnoreCase)))ids.Add((process.Id,process.StartTime.ToUniversalTime().Ticks));}return ids.Count==1?ids[0]:(0,0L);});
+            int pid=client.Item1;
             if(captureClosed)return;if(pid==0){SetCaptureState("未找到唯一微信主进程；微信启动后自动尝试连接。",[],ReceptionPhase.WaitingClient);return;}
+            if(!Store.AutoReceiveConfiguredGroups())return; // Restore may have paused us while process inspection awaited.
+            _ = MonitorPage.ObserveClientAsync(pid,client.Item2);
+            if(captureRun is{IsCompleted:false}){ReconcileCapture();return;}
+            var targets=Store.MonitorTargets();if(!targets.Any(x=>x.Kind==ConversationKind.Group&&x.IsEnabled&&x.Source!="Synthetic")){SetCaptureState("在监控群页面选择需要接收的群，选择后自动连接。",[],ReceptionPhase.NoGroups);return;}
             if(blockedCapturePid==pid)return;
             captureRun=RunConfiguredCaptureAsync(pid);
         }catch(Exception ex){SetCaptureState("接收检查未完成："+SafeReceiveError(ex),[],ReceptionPhase.Faulted);}
@@ -85,6 +88,7 @@ public sealed partial class MainWindow
         var snapshot=new ReceptionStatus(phase,state,active.Length,savedNativeMessages,duplicateNativeMessages,captureLastSavedAt);
         CaptureTitle.Text=snapshot.Title;CaptureDetail.Text=snapshot.Detail;CaptureCounts.Text=snapshot.Counts;
         CaptureRetryButton.IsEnabled=captureEnabled&&snapshot.CanRetry;
+        CaptureRetryButton.Visibility=CaptureRetryButton.IsEnabled?Visibility.Visible:Visibility.Collapsed;
         if(_store is null)return;
         // Counts and lifecycle only: never put message bodies, IDs, senders or recognized fields in logs.
         try{File.WriteAllText(Path.Combine(Path.GetDirectoryName(Store.DatabasePath)!,"receiver-status.json"),JsonSerializer.Serialize(new{At=DateTimeOffset.Now,Phase=phase.ToString(),State=state,ActiveGroups=active.Length,Saved=savedNativeMessages,Duplicates=duplicateNativeMessages,LastSavedAt=captureLastSavedAt,ProcessId=capturePid,Enabled=captureEnabled}));}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){}

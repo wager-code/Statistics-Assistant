@@ -9,15 +9,18 @@ namespace MessageAssistant;
 public sealed partial class MonitorWorkspace:UserControl
 {
  private MessageStore? store;private MonitorTarget? selected;private bool refreshing;private CancellationTokenSource? discovery;
- private bool preferenceLoading;
+ private readonly AutomaticDirectoryPolicy automaticDirectory = new();
+ private (int Pid,long Started)? observedClient;
+ internal Func<int,bool,Action<GroupDirectoryEntry>,Action<string>,CancellationToken,Task<GroupDirectoryReport>> DirectoryReader {get;set;} =
+  (pid,recent,row,status,token)=>GroupDirectoryRunner.RunAsync(AppContext.BaseDirectory,pid,row,status,token,recent);
  public event Action? ConfigurationChanged;
+ public event Action? DiagnosticsRequested;
  private readonly HashSet<string> activeRooms=new(StringComparer.Ordinal);
- private sealed record TargetRow(MonitorTarget Target,string ReceptionStatus){public string Heading=>Target.Heading;public string Detail=>Target.Detail;public bool IsEnabled=>Target.IsEnabled;}
+ private sealed record TargetRow(MonitorTarget Target,string ReceptionStatus){public string Heading=>Target.Heading;public string Detail=>Target.TargetId;public bool IsEnabled=>Target.IsEnabled;}
  public void SetRuntimeState(string state,IEnumerable<string> rooms){var next=rooms.ToArray();bool changed=!activeRooms.SetEquals(next);activeRooms.Clear();foreach(var room in next)activeRooms.Add(room);RuntimeStatus.Text=state;if(changed)Refresh();}
- public MonitorWorkspace()=>InitializeComponent();
- public void Configure(MessageStore source){store=source;preferenceLoading=true;AutoReceiveOption.IsOn=source.AutoReceiveConfiguredGroups();preferenceLoading=false;Refresh();}
- private void AutoReceiveChanged(object sender,RoutedEventArgs e){if(preferenceLoading||store is null)return;try{store.SaveAutoReceiveConfiguredGroups(AutoReceiveOption.IsOn);MonitorStatus.Text="接收偏好已保存，只作用于已开启的群。";ConfigurationChanged?.Invoke();}catch(Exception ex){MonitorStatus.Text=Error(ex);}}
- private void Refresh(){if(store is null)return;refreshing=true;try{var all=store.MonitorTargets();GroupList.ItemsSource=all.Where(x=>x.Kind==ConversationKind.Group).Select(x=>new TargetRow(x,activeRooms.Contains(x.TargetId)&&x.IsEnabled?"正在接收":x.IsEnabled?"等待接收连接":"不采集")).ToArray();PrivateList.ItemsSource=all.Where(x=>x.Kind==ConversationKind.Direct).Select(x=>new TargetRow(x,"私聊接收尚未启用")).ToArray();}finally{refreshing=false;}}
+ public MonitorWorkspace(){InitializeComponent();MonitorTabs.Items.Remove(PrivateTab);}
+ public void Configure(MessageStore source){store=source;Refresh();}
+ private void Refresh(){if(store is null)return;refreshing=true;try{var all=store.MonitorTargets();var groups=all.Where(x=>x.Kind==ConversationKind.Group).ToArray();GroupList.ItemsSource=groups.Select(x=>new TargetRow(x,activeRooms.Contains(x.TargetId)&&x.IsEnabled?"正在接收":x.IsEnabled?"等待连接":"已关闭")).ToArray();GroupEmpty.Visibility=groups.Length==0?Visibility.Visible:Visibility.Collapsed;DirectorySummary.Text=$"已保存{groups.Length}个群 · 已开启{groups.Count(x=>x.IsEnabled)}个 · 微信名称已取得{groups.Count(x=>!string.IsNullOrWhiteSpace(x.DisplayName))}个";PrivateList.ItemsSource=all.Where(x=>x.Kind==ConversationKind.Direct).Select(x=>new TargetRow(x,"私聊接收尚未启用")).ToArray();}finally{refreshing=false;}}
  private void RefreshClick(object sender,RoutedEventArgs e){try{Refresh();}catch(Exception ex){MonitorStatus.Text=Error(ex);}}
  private static string Error(Exception ex)=>ex is ArgumentException or InvalidOperationException or InvalidDataException?ex.Message:$"操作未完成（0x{ex.HResult:X8}）。";
  private void TargetToggled(object sender,RoutedEventArgs e)
@@ -56,18 +59,58 @@ public sealed partial class MonitorWorkspace:UserControl
  }
  private async void DiscoverClick(object sender,RoutedEventArgs e)
  {
-  if(store is null)return;if(DirectoryConsent.IsChecked!=true){DirectoryStatus.Text="请先授权本次群ID和群名读取。";return;}
-  discovery=new();var current=discovery;DiscoverButton.IsEnabled=false;StopDirectoryButton.IsEnabled=true;
-  try{int pid=await Task.Run(()=>{var found=new List<int>();foreach(var process in Process.GetProcessesByName("Weixin"))using(process)if(process.Modules.Cast<ProcessModule>().Any(x=>x.ModuleName.Equals("Weixin.dll",StringComparison.OrdinalIgnoreCase)))found.Add(process.Id);if(found.Count!=1)throw new InvalidOperationException("需要唯一已登录的微信进程。");return found[0];});
-   var result=await GroupDirectoryRunner.RunAsync(AppContext.BaseDirectory,pid,row=>{if(discovery==current&&!current.IsCancellationRequested){store.ObserveGroup(row.RoomId,row.Name,row.Source);Refresh();}},text=>{if(discovery==current)DirectoryStatus.Text=text;},current.Token,DirectoryRange.SelectedIndex==0);
-   DirectoryStatus.Text=$"本次观察结束：入口调用 {result.Calls}，发现群 {result.Groups}，无效 {result.Invalid}，锁竞争丢弃 {result.Dropped}；入口恢复 {result.EntryRestored}，排空 {result.Drained}。完整列表尚未确认。";
-   if(result.Truncated)DirectoryStatus.Text+="已达到512群上限。";
-  }catch(OperationCanceledException){DirectoryStatus.Text="已取消本次获取；若未收到恢复确认，请先核对再试。";}
-  catch(Exception ex){DirectoryStatus.Text=Error(ex);}finally{current.Dispose();if(discovery==current){discovery=null;DiscoverButton.IsEnabled=true;StopDirectoryButton.IsEnabled=false;}}
+  await DiscoverManuallyAsync(true);
  }
+ private async void DiscoverAdvancedClick(object sender,RoutedEventArgs e)=>await DiscoverManuallyAsync(DirectoryRange.SelectedIndex==0);
+ private async Task DiscoverManuallyAsync(bool recent)
+ {
+  if(store is null||discovery is not null)return;
+  try{int pid=await Task.Run(()=>{var found=new List<int>();foreach(var process in Process.GetProcessesByName("Weixin"))using(process)if(process.Modules.Cast<ProcessModule>().Any(x=>x.ModuleName.Equals("Weixin.dll",StringComparison.OrdinalIgnoreCase)))found.Add(process.Id);if(found.Count!=1)throw new InvalidOperationException("等待唯一微信主进程，登录后会自动尝试。");return found[0];});await ReadDirectoryAsync(pid,recent);}
+  catch(Exception ex){DirectoryStatus.Text=Error(ex);}
+ }
+ public Task ObserveClientAsync(int pid,long started)
+ {
+  if(store is null)return Task.CompletedTask;
+  if(observedClient is not null&&observedClient!=(pid,started))discovery?.Cancel();
+  observedClient=(pid,started);
+  return automaticDirectory.TryBegin(pid,started,discovery is not null)?ReadDirectoryAsync(pid,true):Task.CompletedTask;
+ }
+ private async Task ReadDirectoryAsync(int pid,bool recent)
+ {
+  if(store is null||discovery is not null)return;
+  discovery=new();var current=discovery;DiscoverButton.IsEnabled=AdvancedDiscoverButton.IsEnabled=false;StopDirectoryButton.IsEnabled=true;DirectoryStatus.Text="正在读取微信可提供的群信息…";
+  try{
+   var result=await DirectoryReader(pid,recent,row=>{if(discovery==current&&!current.IsCancellationRequested){store.ObserveGroup(row.RoomId,row.Name,row.Source);Refresh();}},text=>{if(discovery==current)DirectoryTechnical.Text=text;},current.Token);
+   if(current.IsCancellationRequested)return;
+   DirectoryTechnical.Text=$"调用 {result.Calls}，群记录 {result.Groups}，无效 {result.Invalid}，丢弃 {result.Dropped}，入口恢复 {result.EntryRestored}，排空 {result.Drained}，退出码 {result.ExitCode}。";
+   DirectoryStatus.Text=result.ExitCode!=0||!result.EntryRestored||!result.Drained?"群信息读取未正常结束，请查看高级诊断。":result.Groups==0?"本轮没有取得群信息；已保存的群配置仍可使用。":"已更新本轮可获取的群信息；完整名单和群名覆盖仍未确认。";
+   if(result.Truncated)DirectoryStatus.Text+="本轮达到512群上限。";
+  }catch(OperationCanceledException){DirectoryStatus.Text="本轮群信息读取已结束；已保存配置保留。";}
+  catch(Exception ex){DirectoryTechnical.Text=Error(ex);DirectoryStatus.Text="群信息自动读取未完成，请查看高级诊断；已保存配置保留。";}
+  finally{current.Dispose();if(discovery==current){discovery=null;DiscoverButton.IsEnabled=AdvancedDiscoverButton.IsEnabled=true;StopDirectoryButton.IsEnabled=false;}}
+ }
+ private void OpenDiagnosticsClick(object sender,RoutedEventArgs e)=>DiagnosticsRequested?.Invoke();
+ private void OpenPrivateClick(object sender,RoutedEventArgs e)=>ShowPrivatePreview();
  private void StopDirectoryClick(object sender,RoutedEventArgs e)=>discovery?.Cancel();
  public void Shutdown()=>discovery?.Cancel();
- public void ShowPrivatePreview()=>MonitorTabs.SelectedIndex=1;
+ public void ShowPrivatePreview(){if(!MonitorTabs.Items.Contains(PrivateTab))MonitorTabs.Items.Add(PrivateTab);PrivateTab.Visibility=Visibility.Visible;MonitorTabs.SelectedItem=PrivateTab;}
+ public async Task<object> RunAutomaticDirectorySmokeAsync()
+ {
+  if(store is null)throw new InvalidOperationException("Synthetic store required");
+  var original=DirectoryReader;int attempts=0;
+  try{
+   bool simplified=FindName("AutoReceiveOption") is null&&FindName("DirectoryConsent") is null&&!DirectoryAdvanced.IsExpanded&&MonitorTabs.Items.Count==1&&!MonitorTabs.Items.Contains(PrivateTab);
+   if(!simplified)throw new InvalidOperationException("Redundant controls still visible in normal monitor UI");
+   DirectoryReader=async(pid,recent,row,status,token)=>{attempts++;await Task.Delay(20,token);row(new("auto_fixture@chatroom","合成自动群名","LoginSessionIds"));return new(true,0,1,1,0,0,false,true,true);};
+   await ObserveClientAsync(42,100);await ObserveClientAsync(42,100);
+   var discovered=store.MonitorTargets().Single(x=>x.TargetId=="auto_fixture@chatroom");
+   if(attempts!=1||discovered.IsEnabled||discovered.DisplayName!="合成自动群名")throw new InvalidOperationException("Automatic metadata policy or new-group default mismatch");
+   DirectoryReader=(pid,recent,row,status,token)=>{attempts++;return Task.FromResult(new GroupDirectoryReport(true,0,0,0,0,0,false,true,true));};
+   await ObserveClientAsync(43,200);await ObserveClientAsync(43,200);
+   if(attempts!=2||!DirectoryStatus.Text.Contains("没有取得",StringComparison.Ordinal))throw new InvalidOperationException("Empty metadata result or client restart policy mismatch");
+   return new{SyntheticOnly=true,NativeReaderInvoked=false,Attempts=attempts,OncePerClient=true,NewGroupsRemainClosed=true,EmptyResultExplicit=true,GlobalReceptionSwitchVisible=false,RepeatedPermissionCheckboxVisible=false};
+  }finally{DirectoryReader=original;}
+ }
  public object RunSyntheticSmoke(){if(store is null)throw new InvalidOperationException("No test store");var group=store.SaveMonitor(new(ConversationKind.Group,"synthetic@chatroom","合成测试群",Source:"Synthetic"),null);var person=store.SaveMonitor(new(ConversationKind.Direct,"wxid_synthetic","合成私聊用户",Source:"Synthetic"),null);group=store.SaveMonitor(group with{Preference=MonitorPreference.Enabled},group.Revision);store.SaveMonitor(person with{Preference=MonitorPreference.Paused},person.Revision);Refresh();return new{Groups=store.MonitorTargets().Count(x=>x.Kind==ConversationKind.Group),PrivateUsers=store.MonitorTargets().Count(x=>x.Kind==ConversationKind.Direct),RealDirectoryVerified=false,RealPrivateReceptionVerified=false,AutomaticallyStarted=false};}
  public async Task<object> RunToggleIsolationSmokeAsync()
  {

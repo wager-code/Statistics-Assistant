@@ -43,6 +43,9 @@ try
     store.SaveAutoReceiveConfiguredGroups(false);string preserved=store.RestoreBackup(backup);
     Check(File.Exists(preserved)&&store.Stats().Total==saved,"restore data and preserve pre-restore backup");
     Check(!store.AutoReceiveConfiguredGroups()&&store.MonitorTargets().Single().IsEnabled,"restored intent retained but auto reception off");
+    string resumedBackup=store.RestoreBackup(backup,resumeConfiguredReception:true);
+    Check(store.AutoReceiveConfiguredGroups()&&store.MonitorTargets().Single().IsEnabled&&File.Exists(resumedBackup),"normal UI restore resumes saved enabled groups without another switch");
+    store.SaveAutoReceiveConfiguredGroups(false);
     Check(store.Memories().Count==1,"restore human experience");
     var old=new MessageStore(preserved);Check(old.Stats().Total==saved+1,"rollback backup includes prior newer record");
     File.WriteAllText(Path.Combine(root,"invalid.db"),"not sqlite");Reject(()=>store.RestoreBackup(Path.Combine(root,"invalid.db")),"corrupt restore rejected");Check(store.Stats().Total==saved,"corrupt restore leaves data intact");
