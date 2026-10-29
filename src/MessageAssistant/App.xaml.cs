@@ -20,13 +20,15 @@ public partial class App : Application
         bool nativeSmoke=nativeSmokeIndex>=0&&nativeSmokeIndex+1<arguments.Length;
         int dataSmokeIndex=Array.IndexOf(arguments,"--data-workflow-smoke-dir");
         bool dataSmoke=dataSmokeIndex>=0&&dataSmokeIndex+1<arguments.Length;
+        int auditSmokeIndex=Array.IndexOf(arguments,"--audit-workflow-smoke-dir");
+        bool auditSmoke=auditSmokeIndex>=0&&auditSmokeIndex+1<arguments.Length;
         int monitorIndex=Array.IndexOf(arguments,"--monitor-smoke-dir");
         bool monitorSmoke=monitorIndex>=0&&monitorIndex+1<arguments.Length;
         int captureIndex = Array.IndexOf(arguments, "--capture-dir");
         int receiveIndex=Array.IndexOf(arguments,"--receive-smoke-dir");
         bool receiveSmoke=receiveIndex>=0&&receiveIndex+1<arguments.Length;
         bool capture = captureIndex >= 0 && captureIndex + 1 < arguments.Length;
-        string? smoke = dataSmoke?Path.GetFullPath(arguments[dataSmokeIndex+1]):nativeSmoke?Path.GetFullPath(arguments[nativeSmokeIndex+1]):monitorSmoke?Path.GetFullPath(arguments[monitorIndex+1]):receiveSmoke ? Path.GetFullPath(arguments[receiveIndex+1]) : capture ? Path.GetFullPath(arguments[captureIndex + 1]) : index >= 0 && index + 1 < arguments.Length ? Path.GetFullPath(arguments[index + 1]) : null;
+        string? smoke = auditSmoke?Path.GetFullPath(arguments[auditSmokeIndex+1]):dataSmoke?Path.GetFullPath(arguments[dataSmokeIndex+1]):nativeSmoke?Path.GetFullPath(arguments[nativeSmokeIndex+1]):monitorSmoke?Path.GetFullPath(arguments[monitorIndex+1]):receiveSmoke ? Path.GetFullPath(arguments[receiveIndex+1]) : capture ? Path.GetFullPath(arguments[captureIndex + 1]) : index >= 0 && index + 1 < arguments.Length ? Path.GetFullPath(arguments[index + 1]) : null;
         string data = smoke ?? live ?? WorkspaceLocation.Resolve(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), arguments.Contains("--portable"));
         try
         {
@@ -47,7 +49,8 @@ public partial class App : Application
                     object report;
                     try
                     {
-                        if(dataSmoke)report=await _window.RunDataWorkflowSmokeAsync(data);
+                        if(auditSmoke)report=await _window.RunAuditWorkflowSmokeAsync(data);
+                        else if(dataSmoke)report=await _window.RunDataWorkflowSmokeAsync(data);
                         else if(nativeSmoke)report=await _window.RunNativeWorkflowSmokeAsync(data);
                         else if(monitorSmoke) report=await _window.RunMonitorSmokeAsync(data);
                         else if(receiveSmoke) report=await _window.RunReceiveSmokeAsync(data);

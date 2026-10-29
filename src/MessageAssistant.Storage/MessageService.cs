@@ -46,9 +46,9 @@ public sealed partial class MessageService(MessageStore store)
         return new(Guid.NewGuid().ToString("N"), TextIdentity.Fingerprint(group, raw, origin), group, raw,
             origin, DateTimeOffset.Now, decision, decision);
     }
-    public MessageRecord Review(string id, ReviewStatus status, string? category, string? numbers, string? amount, string? note, bool remember, TargetKind kind = TargetKind.Number)
+    public MessageRecord Review(string id, ReviewStatus status, string? category, string? numbers, string? amount, string? note, bool remember, TargetKind kind = TargetKind.Number, int? expectedRevision = null)
     {
-        var before = store.Find(id) ?? throw new InvalidOperationException("记录不存在，请刷新。");
+        var before = ReviewRecord(id, expectedRevision);
         Recognition current;
         if (status == ReviewStatus.Confirmed)
         {
@@ -69,21 +69,28 @@ public sealed partial class MessageService(MessageStore store)
         var after = before with { Current = current, ReviewStatus = status, ReviewNote = note, ReviewedAt = DateTimeOffset.Now };
         return store.CommitReview(before, after, status.ToString(), remember);
     }
-    public MessageRecord UndoReview(string id)
+    private MessageRecord ReviewRecord(string id, int? expectedRevision)
     {
-        var before = store.Find(id) ?? throw new InvalidOperationException("记录不存在。");
+        var record = store.Find(id) ?? throw new InvalidOperationException("记录不存在，请刷新。");
+        if (expectedRevision is not null && record.Revision != expectedRevision) throw new InvalidOperationException("记录已改变，请刷新并重新核对后操作。");
+        if (record.ExcludedFromReports) throw new InvalidOperationException("该记录已排除报告，请先核对原因并恢复纳入，再修改复核结果。");
+        return record;
+    }
+    public MessageRecord UndoReview(string id, int? expectedRevision = null)
+    {
+        var before = ReviewRecord(id, expectedRevision);
         if (before.ReviewStatus == ReviewStatus.Unreviewed) throw new InvalidOperationException("该记录尚未人工复核。");
         // Recompute without this record's own remembered correction, so undo cannot resurrect it.
         var automatic = _engine.Recognize(before.RecognitionText, before.GroupName, before.Origin, store.Rules(), store.Memories().Where(m => m.SourceMessageId != id),before.NativeIdentity?.RoomId);
-        var after = before with { Automatic = automatic, Current = automatic, ReviewStatus = ReviewStatus.Unreviewed, ReviewNote = null, ReviewedAt = null };
+        var after = before with { Current = automatic, ReviewStatus = ReviewStatus.Unreviewed, ReviewNote = null, ReviewedAt = null };
         return store.CommitReview(before, after, "UndoReview", false, true);
     }
-    public MessageRecord Reclassify(string id)
+    public MessageRecord Reclassify(string id, int? expectedRevision = null)
     {
-        var before = store.Find(id) ?? throw new InvalidOperationException("记录不存在。");
+        var before = ReviewRecord(id, expectedRevision);
         if (before.ReviewStatus != ReviewStatus.Unreviewed) throw new InvalidOperationException("已人工复核的记录不会自动覆盖，请先撤销复核。");
         var automatic = Preview(before.RecognitionText, before.GroupName, before.Origin,before.NativeIdentity?.RoomId);
-        var after = before with { Automatic = automatic, Current = automatic };
+        var after = before with { Current = automatic };
         return store.CommitReview(before, after, "Reclassify", false);
     }
 }

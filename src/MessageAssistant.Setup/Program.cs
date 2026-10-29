@@ -33,6 +33,7 @@ internal static class Program
 }
 internal sealed class SetupForm:Form
 {
+    private static string VersionLabel { get { var version=Assembly.GetExecutingAssembly().GetName().Version!;return $"V{version.Major}.{version.Minor}"; } }
     private readonly string root;private readonly bool uninstall;
     private bool complete;
     private bool working;
@@ -41,10 +42,10 @@ internal sealed class SetupForm:Form
     private readonly Label status=new(){AutoSize=true,MaximumSize=new(520,0)};
     public SetupForm(string root,bool uninstall)
     {
-        this.root=root;this.uninstall=uninstall;Text=uninstall?"卸载消息助手":"安装消息助手 V0.9";ClientSize=new(580,350);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;Font=new("Microsoft YaHei UI",10);BackColor=Color.FromArgb(246,248,246);ForeColor=Color.FromArgb(37,59,49);
+        this.root=root;this.uninstall=uninstall;Text=uninstall?"卸载消息助手":"安装消息助手 "+VersionLabel;ClientSize=new(580,350);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;Font=new("Microsoft YaHei UI",10);BackColor=Color.FromArgb(246,248,246);ForeColor=Color.FromArgb(37,59,49);
         action.BackColor=Color.FromArgb(23,132,98);action.ForeColor=Color.White;action.FlatStyle=FlatStyle.Flat;action.FlatAppearance.BorderSize=0;action.Padding=new(14,10,14,10);action.MinimumSize=new(180,44);action.Margin=new(0,12,0,0);
         var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,Padding=new(26),FlowDirection=FlowDirection.TopDown,WrapContents=false};Controls.Add(panel);
-        panel.Controls.Add(new Label{Text=uninstall?"卸载应用，保留消息数据":"消息助手 · V0.9 待验收版",AutoSize=true,Font=new(Font.FontFamily,17,FontStyle.Bold),Margin=new(0,0,0,18)});
+        panel.Controls.Add(new Label{Text=uninstall?"卸载应用，保留消息数据":"消息助手 · "+VersionLabel+" 待验收版",AutoSize=true,Font=new(Font.FontFamily,17,FontStyle.Bold),Margin=new(0,0,0,18)});
         panel.Controls.Add(new Label{Text=uninstall?"卸载前请关闭所有消息助手窗口。消息、规则和备份保留在当前用户的数据目录。":"仅安装到当前Windows用户，无需管理员权限。只接收你开启监控的群；群名自动补全、完整群目录和长时间完整性尚未验收。",AutoSize=true,MaximumSize=new(520,0),Margin=new(0,0,0,14)});
         panel.Controls.Add(new Label{Text=root,AutoSize=true,MaximumSize=new(520,0),Margin=new(0,0,0,12)});
         panel.Controls.Add(progress);progress.Width=510;panel.Controls.Add(status);panel.Controls.Add(action);action.Text=uninstall?"确认卸载":"安装到当前用户";action.Click+=async(_,_)=>{if(complete)Close();else await Execute();};FormClosing+=(_,e)=>{if(working)e.Cancel=true;};
@@ -67,7 +68,7 @@ internal sealed class SetupForm:Form
             }
             complete=true;action.Text="关闭";action.Enabled=true;
         }
-        catch(Exception ex){status.Text=ex is IOException?"文件仍被占用或目录不可写。请关闭助手后重试。":ex.Message;action.Enabled=true;}
+        catch(Exception ex){status.Text=ex is IOException?"文件仍被占用或目录不可写。请正常退出助手及微信后重试。":ex.Message;action.Enabled=true;}
         finally{working=false;}
     }
     private const string RegistryPath=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\WeChatMessageAssistant";
@@ -76,8 +77,8 @@ internal sealed class SetupForm:Form
     {
         string directory=SetupEngine.Contained(root,record.Directory),exe=Path.Combine(directory,"MessageAssistant.exe"),remove=Path.Combine(directory,"MessageAssistant.Uninstall.exe");
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        try{dynamic link=shell.CreateShortcut(Shortcut);try{link.TargetPath=exe;link.WorkingDirectory=directory;link.Description="消息助手 V0.9";link.Save();}finally{Marshal.FinalReleaseComObject(link);}}finally{Marshal.FinalReleaseComObject(shell);}
-        using var key=Registry.CurrentUser.CreateSubKey(RegistryPath);key.SetValue("DisplayName","消息助手 V0.9（待验收）");key.SetValue("DisplayVersion",record.Version);key.SetValue("Publisher","Personal Tools");key.SetValue("InstallLocation",directory);key.SetValue("UninstallString","\""+remove+"\" --uninstall");key.SetValue("NoModify",1);key.SetValue("NoRepair",1);
+        try{dynamic link=shell.CreateShortcut(Shortcut);try{link.TargetPath=exe;link.WorkingDirectory=directory;link.Description="消息助手 "+VersionLabel;link.Save();}finally{Marshal.FinalReleaseComObject(link);}}finally{Marshal.FinalReleaseComObject(shell);}
+        using var key=Registry.CurrentUser.CreateSubKey(RegistryPath);key.SetValue("DisplayName","消息助手 "+VersionLabel+"（待验收）");key.SetValue("DisplayVersion",record.Version);key.SetValue("Publisher","Personal Tools");key.SetValue("InstallLocation",directory);key.SetValue("UninstallString","\""+remove+"\" --uninstall");key.SetValue("NoModify",1);key.SetValue("NoRepair",1);
     }
     private static void RemoveRegistration(){if(File.Exists(Shortcut))File.Delete(Shortcut);Registry.CurrentUser.DeleteSubKeyTree(RegistryPath,false);}
 }

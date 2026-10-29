@@ -1,0 +1,32 @@
+<UserControl x:Class="MessageAssistant.AuditWorkspace" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <UserControl.Resources>
+  <DataTemplate x:Key="AuditRow"><StackPanel Padding="4,10" Spacing="6"><TextBlock Text="{Binding AuditLabel}" FontWeight="SemiBold" Foreground="#178462"/><TextBlock Text="{Binding Preview}" TextWrapping="Wrap" MaxLines="2"/><TextBlock Text="{Binding Metadata}" FontSize="11" Foreground="#52665B" TextWrapping="Wrap"/></StackPanel></DataTemplate>
+ </UserControl.Resources>
+ <ScrollViewer x:Name="AuditScroll" VerticalScrollBarVisibility="Auto"><StackPanel Spacing="16">
+  <Border Background="White" CornerRadius="16" BorderBrush="#E4EBE6" BorderThickness="1" Padding="20"><StackPanel Spacing="12">
+   <TextBlock Text="消息核对与来源追溯" FontSize="20" FontWeight="SemiBold"/>
+   <TextBlock Text="识别成功与人工复核分开。排除报告保留原文；恢复纳入不会自动变为已复核。发送者前缀只作未核验线索。" Foreground="#52665B" TextWrapping="Wrap"/>
+   <TextBlock x:Name="ScopeCaption" TextWrapping="Wrap" FontSize="12" Foreground="#52665B"/>
+   <TextBlock x:Name="ScopeCounts" Text="等待范围快照" FontSize="16" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>
+   <Grid ColumnSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <ComboBox x:Name="StateBox" Header="核对状态" SelectedIndex="0" SelectionChanged="FilterChanged" HorizontalAlignment="Stretch"><ComboBoxItem Content="全部记录"/><ComboBoxItem Content="待核对"/><ComboBoxItem Content="已复核"/><ComboBoxItem Content="已排除报告"/></ComboBox>
+    <TextBox x:Name="QueryBox" Grid.Column="1" Header="搜索原文或类别" PlaceholderText="输入后点击刷新" TextChanged="QueryChanged" MaxLength="1000"/>
+    <Button Grid.Column="2" Content="应用 / 刷新" Click="RefreshClick" VerticalAlignment="Bottom"/>
+   </Grid>
+   <TextBlock x:Name="SnapshotStatus" TextWrapping="Wrap" Foreground="#52665B" FontSize="12"/>
+   <StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="ExportExcel" Content="导出核对 Excel" Tag=".xlsx" Click="ExportClick" IsEnabled="False"/><Button x:Name="ExportCsv" Content="CSV" Tag=".csv" Click="ExportClick" IsEnabled="False"/><Button x:Name="ExportJson" Content="JSON" Tag=".json" Click="ExportClick" IsEnabled="False"/></StackPanel>
+  </StackPanel></Border>
+  <Border Background="White" CornerRadius="16" BorderBrush="#E4EBE6" BorderThickness="1" Padding="20"><StackPanel Spacing="14">
+   <TextBlock Text="原始记录" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="ListCount" Foreground="#52665B" FontSize="12" TextWrapping="Wrap"/>
+   <ListView x:Name="Records" ItemTemplate="{StaticResource AuditRow}" MaxHeight="260" SelectionChanged="SelectedChanged"/>
+   <TextBlock x:Name="SelectedHeading" Text="选择记录查看来源、识别和历史" FontWeight="SemiBold" TextWrapping="Wrap"/>
+   <TextBlock x:Name="SourceText" Foreground="#52665B" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
+   <TextBox x:Name="RawText" Header="原文（完整保留）" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Height="130"/>
+   <Grid ColumnSpacing="14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel Spacing="6"><TextBlock Text="初始识别" FontWeight="SemiBold"/><TextBlock x:Name="OriginalText" TextWrapping="Wrap" FontSize="12"/></StackPanel><StackPanel Grid.Column="1" Spacing="6"><TextBlock Text="当前结果" FontWeight="SemiBold"/><TextBlock x:Name="CurrentText" TextWrapping="Wrap" FontSize="12"/></StackPanel></Grid>
+   <TextBox x:Name="ReasonBox" Header="排除 / 恢复原因（必填）" MaxLength="1000" TextChanged="ReasonChanged"/>
+   <StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="ConfirmButton" Content="确认当前分类" Click="ConfirmClick" IsEnabled="False"/><Button x:Name="ExcludeButton" Content="排除报告" Tag="exclude" Click="DispositionClick" IsEnabled="False"/><Button x:Name="RestoreButton" Content="恢复纳入" Tag="restore" Click="DispositionClick" IsEnabled="False"/></StackPanel>
+   <Button x:Name="OpenButton" Content="打开原记录编辑 / 纠正" Click="OpenClick" HorizontalAlignment="Left" IsEnabled="False"/>
+   <TextBlock Text="操作历史" FontWeight="SemiBold"/><TextBlock x:Name="HistoryText" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontSize="12" Foreground="#52665B"/>
+  </StackPanel></Border>
+ </StackPanel></ScrollViewer>
+</UserControl>

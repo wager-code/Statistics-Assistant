@@ -30,8 +30,9 @@ public sealed partial class MessageStore
         using var connection = Open();
         using var check = connection.CreateCommand(); check.CommandText = "PRAGMA user_version;";
         int version=Convert.ToInt32(check.ExecuteScalar());
-        if(version>2)throw new InvalidOperationException("数据库版本高于本程序支持的版本，请使用更新客户端。");
+        if(version>3)throw new InvalidOperationException("数据库版本高于本程序支持的版本，请使用更新客户端。");
         if(version==1){string backup=DatabasePath+".pre-native-v1-"+Guid.NewGuid().ToString("N")+".db";using var destination=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=backup,Pooling=false}.ToString());destination.Open();connection.BackupDatabase(destination);}
+        if(version==2){string backup=DatabasePath+".pre-audit-v2-"+Guid.NewGuid().ToString("N")+".db";using var destination=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=backup,Pooling=false}.ToString());destination.Open();connection.BackupDatabase(destination);}
         using var transaction = connection.BeginTransaction();
         using var command = connection.CreateCommand(); command.Transaction = transaction;
         command.CommandText = """
@@ -45,7 +46,7 @@ public sealed partial class MessageStore
             CREATE TABLE IF NOT EXISTS Reviews (Id TEXT PRIMARY KEY, MessageId TEXT NOT NULL REFERENCES Messages(Id) ON DELETE CASCADE, At TEXT NOT NULL, Payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS Settings (Key TEXT PRIMARY KEY, Value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS NativeReceipts (Identity TEXT PRIMARY KEY,RecordId TEXT NOT NULL);
-            PRAGMA user_version=2;
+            PRAGMA user_version=3;
             """;
         command.ExecuteNonQuery();
         command.CommandText = MonitorSchema;
@@ -82,6 +83,7 @@ public sealed partial class MessageStore
     public IReadOnlyList<SubmitResult> AddBatch(IReadOnlyList<MessageRecord> messages)
     {
         if(messages.Any(x=>x.Origin==MessageOrigin.WeChatGroup||x.NativeIdentity!=null))throw new InvalidOperationException("微信记录必须经过群授权与稳定ID事务入口。");
+        if(messages.Any(x=>x.ExcludedFromReports))throw new InvalidOperationException("新记录不能绕过审计直接设置报告排除状态。");
         using var connection = Open(); using var transaction = connection.BeginTransaction();
         var results = new List<SubmitResult>();
         foreach (var message in messages)
@@ -151,7 +153,7 @@ public sealed partial class MessageStore
     }
     public IReadOnlyList<HumanMemory> Memories()
     {
-        using var connection = Open(); using var command = connection.CreateCommand(); command.CommandText = "SELECT Payload FROM Memories;";
+        using var connection = Open(); using var command = connection.CreateCommand(); command.CommandText = "SELECT Memories.Payload FROM Memories JOIN Messages ON Messages.Id=Memories.SourceMessageId WHERE coalesce(json_extract(Messages.Payload,'$.ExcludedFromReports'),0)=0;";
         using var reader = command.ExecuteReader(); var result = new List<HumanMemory>();
         while (reader.Read()) result.Add(Read<HumanMemory>(reader.GetString(0))); return result;
     }
@@ -176,6 +178,12 @@ public sealed partial class MessageStore
     }
     public MessageRecord CommitReview(MessageRecord before, MessageRecord after, string action, bool remember, bool forget = false)
     {
+        if(before.RawText!=after.RawText||before.GroupName!=after.GroupName||before.Fingerprint!=after.Fingerprint||before.Origin!=after.Origin||before.CreatedAt!=after.CreatedAt||before.NativeIdentity!=after.NativeIdentity||before.Id!=after.Id)
+            throw new InvalidOperationException("复核不能改写消息原文或来源身份。");
+        if(Json(before.Automatic)!=Json(after.Automatic))
+            throw new InvalidOperationException("初始识别必须保留，重新分类只能更新当前结果。");
+        if(before.ExcludedFromReports||before.ExcludedFromReports!=after.ExcludedFromReports||before.DispositionAt!=after.DispositionAt||before.DispositionNote!=after.DispositionNote)
+            throw new InvalidOperationException("报告状态必须通过带原因的独立审计入口修改。");
         after = after with { Revision = before.Revision + 1 };
         using var connection = Open(); using var transaction = connection.BeginTransaction();
         using var command = connection.CreateCommand(); command.Transaction = transaction;
@@ -195,7 +203,8 @@ public sealed partial class MessageStore
             command.Parameters.Clear(); command.CommandText = "INSERT INTO Memories(Fingerprint,SourceMessageId,Payload) VALUES($hash,$id,$data) ON CONFLICT(Fingerprint) DO UPDATE SET SourceMessageId=excluded.SourceMessageId,Payload=excluded.Payload;";
             command.Parameters.AddWithValue("$hash", after.ExperienceFingerprint); command.Parameters.AddWithValue("$id", after.Id); command.Parameters.AddWithValue("$data", Json(memory)); command.ExecuteNonQuery();
         }
-        var review = new ReviewEvent(Guid.NewGuid().ToString("N"), after.Id, DateTimeOffset.Now, action, before.Current, after.Current, after.ReviewNote, remember && !forget);
+        var review = new ReviewEvent(Guid.NewGuid().ToString("N"), after.Id, DateTimeOffset.Now, action, before.Current, after.Current, after.ReviewNote, remember && !forget)
+        { BeforeRevision=before.Revision,AfterRevision=after.Revision,BeforeReview=before.ReviewStatus,AfterReview=after.ReviewStatus,BeforeExcluded=before.ExcludedFromReports,AfterExcluded=after.ExcludedFromReports };
         command.Parameters.Clear(); command.CommandText = "INSERT INTO Reviews(Id,MessageId,At,Payload) VALUES($id,$msg,$at,$data);";
         command.Parameters.AddWithValue("$id", review.Id); command.Parameters.AddWithValue("$msg", after.Id);
         command.Parameters.AddWithValue("$at", review.At.ToUniversalTime().ToString("O")); command.Parameters.AddWithValue("$data", Json(review)); command.ExecuteNonQuery();

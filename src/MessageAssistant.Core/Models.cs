@@ -35,17 +35,32 @@ public sealed record MessageRecord(string Id, string Fingerprint, string GroupNa
 {
     public NativeMessageIdentity? NativeIdentity {get;init;}
     public bool? ImportHadTimestamp {get;init;}
+    public bool ExcludedFromReports { get; init; }
+    public string? DispositionNote { get; init; }
+    public DateTimeOffset? DispositionAt { get; init; }
+    public bool IsHumanReviewed => Current.IsRecognized && (ReviewStatus is ReviewStatus.Confirmed or ReviewStatus.Corrected);
+    public RecordAuditState AuditState => ExcludedFromReports ? RecordAuditState.Excluded : IsHumanReviewed ? RecordAuditState.Reviewed : RecordAuditState.Pending;
+    public string AuditLabel => RecordAudit.StateName(AuditState);
+    public SourceEvidence SourceEvidence => RecordAudit.Source(this);
     public string RecognitionText=>NativeIdentity is null?RawText:SourceTextView.ForWeChat(RawText).Text;
     public string ExperienceFingerprint=>TextIdentity.Fingerprint(NativeIdentity?.RoomId??GroupName,RecognitionText,Origin);
     public bool IsRecognized => Current.IsRecognized;
-    public string Heading => $"{(Current.SourceLabel is null ? "" : Current.SourceLabel + " · ")}{Current.Summary} · {ReviewLabel}";
+    public string Heading => $"{(ExcludedFromReports ? "已排除报告 · " : "")}{(Current.SourceLabel is null ? "" : Current.SourceLabel + " · ")}{Current.Summary} · {ReviewLabel}";
     public string Preview => RawText.Length > 110 ? RawText[..110] + "…" : RawText;
     public string Metadata => $"{GroupName} · {CreatedAt.ToLocalTime():MM-dd HH:mm:ss} · {OriginLabel}"+(NativeIdentity is null?"":" · ID "+NativeIdentity.ServerId);
     public string OriginLabel => Origin switch { MessageOrigin.ManualInput => "手动输入", MessageOrigin.Synthetic => "演示数据", MessageOrigin.ImportedText => "手动导入", MessageOrigin.WeChatGroup=>"微信监控", _ => "Windows 通知" };
     public string ReviewLabel => ReviewStatus switch { ReviewStatus.Confirmed => "人工确认", ReviewStatus.Corrected => "人工纠正", ReviewStatus.Returned => "人工退回未归类", _ => "待人工复核" };
 }
 public sealed record ReviewEvent(string Id, string MessageId, DateTimeOffset At, string Action,
-    Recognition Before, Recognition After, string? Note, bool Remembered = false);
+    Recognition Before, Recognition After, string? Note, bool Remembered = false)
+{
+    public int? BeforeRevision { get; init; }
+    public int? AfterRevision { get; init; }
+    public ReviewStatus? BeforeReview { get; init; }
+    public ReviewStatus? AfterReview { get; init; }
+    public bool? BeforeExcluded { get; init; }
+    public bool? AfterExcluded { get; init; }
+}
 public sealed record MessageStats(long Total, long Recognized, long Unclassified, long PendingReview);
 public sealed record SubmitResult(MessageRecord Message, bool Duplicate);
 public sealed record BatchPreview(int Line, string RawText, Recognition Result)

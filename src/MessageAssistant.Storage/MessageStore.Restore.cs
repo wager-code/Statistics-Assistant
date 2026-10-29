@@ -26,7 +26,12 @@ public sealed partial class MessageStore
             using (var source = candidate.Open()) using (var target = Open()) source.BackupDatabase(target);
             return preserved;
         }
-        finally { if (File.Exists(staging)) File.Delete(staging); }
+        finally
+        {
+            if (File.Exists(staging)) File.Delete(staging);
+            // Only this unique staging copy's migration backup, never the original or pre-restore backup.
+            foreach (string backup in Directory.GetFiles(Path.GetDirectoryName(staging)!, Path.GetFileName(staging) + ".pre-audit-v2-*.db")) File.Delete(backup);
+        }
     }
     private static void ValidateBackup(SqliteConnection source)
     {
@@ -34,7 +39,8 @@ public sealed partial class MessageStore
         query.CommandText = "PRAGMA quick_check;";
         if (query.ExecuteScalar()?.ToString() != "ok") throw new InvalidDataException("数据库完整性检查失败。");
         query.CommandText = "PRAGMA user_version;";
-        if (Convert.ToInt32(query.ExecuteScalar()) != 2) throw new InvalidDataException("仅支持本软件V0.8及以后的schema2备份，请勿选择微信数据库。");
+        int version = Convert.ToInt32(query.ExecuteScalar());
+        if (version is not (2 or 3)) throw new InvalidDataException("仅支持本软件schema2或schema3备份，请勿选择微信数据库。");
         query.CommandText = "SELECT name,type,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%';";
         var tables = new HashSet<string>(StringComparer.Ordinal);
         using (var reader = query.ExecuteReader()) while (reader.Read())
@@ -50,7 +56,7 @@ public sealed partial class MessageStore
         using (var reader = query.ExecuteReader()) while (reader.Read())
         {
             var message = Read<MessageRecord>(reader.GetString(0));
-            if (string.IsNullOrWhiteSpace(message.Id) || message.RawText is null || message.Current is null || message.Automatic is null || !Enum.IsDefined(message.Origin) || !Enum.IsDefined(message.ReviewStatus)) throw new InvalidDataException("备份存在不完整的消息。");
+            if (string.IsNullOrWhiteSpace(message.Id) || message.RawText is null || message.Current is null || message.Automatic is null || !Enum.IsDefined(message.Origin) || !Enum.IsDefined(message.ReviewStatus) || (message.ExcludedFromReports && string.IsNullOrWhiteSpace(message.DispositionNote))) throw new InvalidDataException("备份存在不完整的消息或报告状态。");
         }
         foreach (string table in new[] { "Rules", "Memories", "Reviews", "MonitorTargets" })
         {

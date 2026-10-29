@@ -1,11 +1,13 @@
 # Windows 微信群消息助手
 
-C# / .NET、WinUI 3、Windows App SDK、SQLite开发的Windows桌面消息管理工具。当前分支为V0.9；代码包含接收、识别、人工复核、统计、文件导入及安装器，并保留独立NotificationProbe。
+C# / .NET、WinUI 3、Windows App SDK、SQLite开发的Windows桌面消息管理工具。当前源码为V0.10；新增通用消息核对、来源追溯与固定快照导出，并保留独立NotificationProbe。
 
 ## 功能
 
 - 仅接收本人开启监控的群的新文字，保存群开关并在重新启动后恢复。
 - 已识别与未归类列表，保留原文、初始识别和人工纠正经验。
+- 核对中心区分待核对、已复核、已排除；排除/恢复填写原因，历史保留修订与前后状态，发送者线索明确未核验。
+- 核对Excel三张表、CSV消息行与完整JSON快照导出；界面最近100条不限制全量导出。
 - 号码1–49与单项金额识别、按号码累计；尾组独立累计，不展开，不提供结算。
 - 今天、指定日期、近7天/30天、自定义时间筛选、CSV/JSON导出。
 - TXT/CSV/JSON预览导入、事务去重、SQLite备份恢复与数据清理。
@@ -24,7 +26,7 @@ pwsh -NoProfile -File scripts/Build-FromSource.ps1 -RunManagedTests
 输出为新的artifacts/source-build-<id>/MessageAssistant。脚本先运行原生实验，生成匹配的组件指纹，再发布主程序；不复制用户数据，不自动启动微信。不要混用不同构建的DLL、宿主和生成清单。
 
 ```powershell
-pwsh -NoProfile -File scripts/Verify-V09.ps1 -ApplicationDirectory '<输出的MessageAssistant目录>'
+pwsh -NoProfile -File scripts/Verify-V09.ps1 -IncludeAudit -ApplicationDirectory '<输出的MessageAssistant目录>'
 pwsh -NoProfile -File scripts/Build-Installer.ps1 -ApplicationDirectory '<同一目录>'
 pwsh -NoProfile -File scripts/Build-Msix.ps1 -ApplicationDirectory '<同一目录>'
 ```
@@ -33,11 +35,11 @@ pwsh -NoProfile -File scripts/Build-Msix.ps1 -ApplicationDirectory '<同一目�
 
 ## 测试与文档
 
-当前记录为579项合成检查、5组WinUI流程、安装载荷逐文件校验。模拟检查不等于真实微信送达率；真实验证范围及未确认项分别记录。
+验证包括原有579项和新增53项核对合成检查、6组WinUI流程及安装载荷逐文件校验。模拟检查不等于真实微信送达率；真实验证范围及未确认项分别记录。V0.10数据库升级为schema3并先保留schema2备份，回退使用升级前备份，不能手工降低版本号。
 
-- [使用说明](docs/ASSISTANT-V0.9.md)
-- [验证记录](docs/ASSISTANT-V0.9-VALIDATION.md)
-- [逐项验收清单](docs/USER-ACCEPTANCE-V0.9.md)
+- [使用说明](docs/ASSISTANT-V0.10.md)
+- [验证记录](docs/ASSISTANT-V0.10-VALIDATION.md)
+- [逐项验收清单](docs/USER-ACCEPTANCE-V0.10.md)
 - [架构](docs/ARCHITECTURE.md)
 - [通知接口可行性](docs/FEASIBILITY.md)
 - [导入样例](samples/import)

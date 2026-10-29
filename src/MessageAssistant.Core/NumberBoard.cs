@@ -35,7 +35,8 @@ public sealed class NumberBoardAccumulator(OverviewFilter filter)
         if (!_ids.Add(message.Id)) return;
         _keys.Add(new(message.Id, message.Revision));
         var result = message.Current;
-        string? excluded = !result.IsRecognized ? "未归类，未计入"
+        string? excluded = message.ExcludedFromReports ? "人工排除报告，原文保留"
+            : !result.IsRecognized ? "未归类，未计入"
             : result.Items.Length == 0 ? "无号码金额，未计入"
             : result.Items.Length > NumberAmountParser.MaxItems || !NumberAmountParser.HasValidTargets(result) ? "字段无效，未计入"
             : message.ReviewStatus == ReviewStatus.Unreviewed && result.Items.GroupBy(i => (i.Kind, int.Parse(i.Number, CultureInfo.InvariantCulture))).Any(g => g.Count() > 1)

@@ -17,6 +17,7 @@ public sealed partial class MainWindow : Window
     private MessageOrigin _inputOrigin = MessageOrigin.ManualInput;
     private string _page = "overview";
     private string? _selectedId, _lastSavedId, _ruleId;
+    private int? _selectedRevision;
     private string _editorCategory = "", _editorNumbers = "", _editorAmount = "";
     private string? _syntheticText, _previewContext;
     private int _editorKind;
@@ -30,8 +31,11 @@ public sealed partial class MainWindow : Window
             _service = new MessageService(_store);
         }
         InitializeComponent();
-        Title = "消息识别助手 · 群接收待验收 V0.9";
-        Closed += (_,_) => {ReceivePage.Shutdown();MonitorPage.Shutdown();};
+        Title = "消息识别助手 · 核对与追溯 V0.10";
+        Closed += (_,_) => {ReceivePage.Shutdown();MonitorPage.Shutdown();AuditPage.Shutdown();};
+        AuditPage.Changed += () => { UpdateCounts(); };
+        AuditPage.OpenRecord += (message,filter) => OpenOverviewRecords("all",filter,message);
+        AuditPage.ExportRequested += (snapshot,extension) => _ = ExportAuditAsync(snapshot,extension);
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1380, 950));
         _initialized = true;
         DispatcherQueue.TryEnqueue(ApplyAdaptiveLayout);
@@ -76,6 +80,8 @@ public sealed partial class MainWindow : Window
         DataPage.Visibility = _page == "data" ? Visibility.Visible : Visibility.Collapsed;
         ReceivePage.Visibility = _page == "receive" ? Visibility.Visible : Visibility.Collapsed;
         MonitorPage.Visibility = _page == "monitors" ? Visibility.Visible : Visibility.Collapsed;
+        AuditPage.Visibility = _page == "audit" ? Visibility.Visible : Visibility.Collapsed;
+        if (_page=="audit") { GlobalStatsStrip.Visibility=Visibility.Collapsed; PageTitle.Text="核对与追溯"; PageSubtitle.Text="区分机器识别、人工复核与报告状态，保留原始依据。"; if(_store is not null)AuditPage.Configure(Store,_overviewSnapshot?.Filter ?? new(OverviewTime.Day(OverviewTime.LocalNow.Date),"今天")); return; }
         if(_page=="monitors"){GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="群聊与私聊监控";PageSubtitle.Text="获取群目录，分别配置群聊和指定用户的私聊。";return;}
         if (_page=="receive") { GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="接收验证";PageSubtitle.Text="原生自检、来源标记与人工抽查；真实接入尚待验证。";return; }
         PageTitle.Text = _page switch { "overview" => "消息总览", "messages" => "消息中心", "recognized" => "已识别消息", "unknown" => "未归类消息", "rules" => "分类规则", "data" => "本地数据", _ => "输入识别" };
@@ -205,7 +211,7 @@ public sealed partial class MainWindow : Window
     }
     private void ClearInspector()
     {
-        _selectedId = null; DetailTitle.Text = "当前列表没有消息"; DetailMetadata.Text = "先到输入测试保存一条消息，或调整筛选条件。";
+        _selectedId = null; _selectedRevision=null; DetailTitle.Text = "当前列表没有消息"; DetailMetadata.Text = "先到输入测试保存一条消息，或调整筛选条件。";
         DetailRaw.Text = DetailAutomatic.Text = DetailEvidence.Text = CorrectionCategory.Text = CorrectionNumbers.Text = CorrectionAmount.Text = ReviewNote.Text = "";
         DetailItems.ItemsSource = null; HistoryText.Text = "尚无记录"; RememberCheck.IsChecked = false;
     }
@@ -216,7 +222,8 @@ public sealed partial class MainWindow : Window
     private void DisplayDetail(MessageRecord message)
     {
         _selectedId = message.Id;
-        DetailTitle.Text = message.Heading; DetailMetadata.Text = message.Metadata;
+        _selectedRevision = message.Revision;
+        DetailTitle.Text = message.Heading; DetailMetadata.Text = message.Metadata + "\n" + message.SourceEvidence.Display;
         DetailRaw.Text = message.RawText;
         DetailAutomatic.Text = $"原自动结果：{message.Automatic.Summary} / {MethodName(message.Automatic.Method)}\n原自动字段：{ItemSummary(message.Automatic)}\n当前结果：{message.Current.Summary} / {message.ReviewLabel}";
         DetailEvidence.Text = message.Current.Evidence + (message.Current.Warnings.Length > 0 ? "\n" + string.Join("\n", message.Current.Warnings) : "");
@@ -240,15 +247,15 @@ public sealed partial class MainWindow : Window
         if (status == ReviewStatus.Confirmed && (CorrectionCategory.Text != _editorCategory || CorrectionNumbers.Text != _editorNumbers || CorrectionAmount.Text != _editorAmount || CorrectionKind.SelectedIndex != _editorKind))
             throw new InvalidOperationException("你修改了字段，请点击“保存人工纠正”，避免确认未保存的内容。");
         var message = Service.Review(SelectedId, status, CorrectionCategory.Text, CorrectionNumbers.Text,
-            CorrectionAmount.Text, ReviewNote.Text, RememberCheck.IsChecked == true, CorrectionKind.SelectedIndex == 1 ? TargetKind.TailGroup : TargetKind.Number);
+            CorrectionAmount.Text, ReviewNote.Text, RememberCheck.IsChecked == true, CorrectionKind.SelectedIndex == 1 ? TargetKind.TailGroup : TargetKind.Number, expectedRevision:_selectedRevision);
         UpdateCounts(); NavigateTo(message);
         Show(status switch { ReviewStatus.Confirmed => "已标记为人工确认正确。", ReviewStatus.Corrected => "人工纠正已保存，原始文本和原自动结果仍保留。", _ => "已退回未归类，原文保留。" });
     }
     private void ConfirmClick(object sender, RoutedEventArgs e) => Run(() => ApplyReview(ReviewStatus.Confirmed));
     private void CorrectClick(object sender, RoutedEventArgs e) => Run(() => ApplyReview(ReviewStatus.Corrected));
     private void ReturnClick(object sender, RoutedEventArgs e) => Run(() => ApplyReview(ReviewStatus.Returned));
-    private void UndoClick(object sender, RoutedEventArgs e) => Run(() => { var message = Service.UndoReview(SelectedId); UpdateCounts(); NavigateTo(message); Show("已撤销复核，移除该条消息保存的经验，并按当前规则重新识别。"); });
-    private void ReclassifyClick(object sender, RoutedEventArgs e) => Run(() => { var message = Service.Reclassify(SelectedId); UpdateCounts(); NavigateTo(message); Show("已使用当前规则重新识别；结果仍待人工复核。"); });
+    private void UndoClick(object sender, RoutedEventArgs e) => Run(() => { var message = Service.UndoReview(SelectedId,_selectedRevision); UpdateCounts(); NavigateTo(message); Show("已撤销复核，移除该条消息保存的经验，并按当前规则重新识别。"); });
+    private void ReclassifyClick(object sender, RoutedEventArgs e) => Run(() => { var message = Service.Reclassify(SelectedId,_selectedRevision); UpdateCounts(); NavigateTo(message); Show("已使用当前规则重新识别；结果仍待人工复核。"); });
     private void FilterClick(object sender, RoutedEventArgs e) => Run(() => RefreshMessages());
     private void RandomReviewClick(object sender, RoutedEventArgs e) => Run(() =>
     {
@@ -298,7 +305,7 @@ public sealed partial class MainWindow : Window
             var file = await Picker("消息识别记录", ".json", "JSON 消息记录").PickSaveFileAsync();
             if (file is null) return;
             var messages = Store.Query(limit: -1);
-            var export = new { Version = "0.9", ExportedAt = DateTimeOffset.Now, Messages = messages, ReviewHistory = messages.ToDictionary(m => m.Id, m => Store.History(m.Id)) };
+            var export = new { Version = "0.10", ExportedAt = DateTimeOffset.Now, Messages = messages, ReviewHistory = messages.ToDictionary(m => m.Id, m => Store.History(m.Id)) };
             await FileIO.WriteTextAsync(file, JsonSerializer.Serialize(export, AssistantJson.Options));
             Show($"已导出 {messages.Count} 条记录及其复核历史。导出文件包含原文，请自行保管。");
         }

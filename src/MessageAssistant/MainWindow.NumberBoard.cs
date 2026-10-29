@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         BoardScopeText.Text = snapshot.Filter.Label + " · " + (snapshot.Filter.Window is null ? "全部时间" : OverviewTime.Describe(snapshot.Filter.Window))
             + " · " + (snapshot.Filter.Group.Length == 0 ? "全部群组" : "群组包含：" + snapshot.Filter.Group)
             + (snapshot.Filter.IncludeSynthetic ? " · 含演示数据" : " · 排除演示数据");
-        BoardSummary.Text = $"已计入 {snapshot.IncludedMessages} 条，未计入 {snapshot.ExcludedMessages} 条。"
+        BoardSummary.Text = $"已计入 {snapshot.IncludedMessages} 条，未计入 {snapshot.ExcludedMessages} 条。当前有效字段包含待核对结果；已排除报告不计入。"
             + (snapshot.Keys.Count > 100 ? "列表显示最近100条，累计包含范围内全部消息。" : "点击原文查看识别字段与人工复核。");
         BoardClearButton.IsEnabled = snapshot.Keys.Count > 0 && !_boardDeleting;
         BoardCopyButton.IsEnabled = !_overviewLoading;

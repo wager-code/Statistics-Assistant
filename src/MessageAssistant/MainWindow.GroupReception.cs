@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         captureEnabled=enabled&&_store!=null;
         MonitorPage.ConfigurationChanged+=()=>{blockedCapturePid=0;ReconcileCapture();_ = PollCaptureAsync();};
         captureTimer.Tick+=async(_,_)=>await PollCaptureAsync();
-        captureRefresh.Tick+=async(_,_)=>{captureRefresh.Stop();if(captureClosed)return;UpdateCounts();if(_page=="overview")await RefreshOverviewAsync();else if(IsMessagePage)RefreshMessages();};
+        captureRefresh.Tick+=async(_,_)=>{captureRefresh.Stop();if(captureClosed)return;UpdateCounts();if(_page=="overview")await RefreshOverviewAsync();else if(_page=="audit")await AuditPage.RefreshForDataAsync();else if(IsMessagePage)RefreshMessages();};
         Closed+=(_,_)=>ShutdownGroupReception();
         if(captureEnabled){try{capturePlan=new(captureAppStarted);capturePlan.Reconcile(Store.MonitorTargets(),Store.AutoReceiveConfiguredGroups(),DateTimeOffset.UtcNow);}catch(Exception ex){capturePlan=null;SetCaptureState("监控配置未就绪："+SafeReceiveError(ex),[],ReceptionPhase.Faulted);}captureTimer.Start();_ = PollCaptureAsync();}else SetCaptureState("验收窗口：自动接收关闭",[],ReceptionPhase.Diagnostic);
     }

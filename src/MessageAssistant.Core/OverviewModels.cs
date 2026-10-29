@@ -34,7 +34,7 @@ public sealed class OverviewAccumulator(OverviewFilter filter)
         if (fact.Review != ReviewStatus.Unreviewed) _reviewed++;
         Increment(_days, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(fact.At, OverviewTime.Zone).Date));
         Increment(_categories, fact.Category ?? "未归类"); Increment(_groups, fact.Group);
-        Increment(_sources, fact.Origin switch { MessageOrigin.ManualInput => "手动输入", MessageOrigin.Synthetic => "演示数据", MessageOrigin.ImportedText => "手动导入", _ => "Windows通知" });
+        Increment(_sources, fact.Origin switch { MessageOrigin.ManualInput => "手动输入", MessageOrigin.Synthetic => "演示数据", MessageOrigin.ImportedText => "手动导入", MessageOrigin.WeChatGroup => "微信监控", _ => "Windows通知" });
         Increment(_reviews, fact.Review switch { ReviewStatus.Confirmed => "人工确认", ReviewStatus.Corrected => "人工纠正", ReviewStatus.Returned => "人工退回", _ => "未复核" });
     }
     private static void Increment<T>(Dictionary<T, long> values, T key) where T : notnull => values[key] = values.GetValueOrDefault(key) + 1;
