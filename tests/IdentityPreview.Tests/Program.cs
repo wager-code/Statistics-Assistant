@@ -1,0 +1,32 @@
+using MessageAssistant.Receiving;
+int checks=0;void Check(bool result,string name){if(!result)throw new Exception("FAIL "+name);checks++;}
+void Reject(Action action,string name){try{action();throw new Exception("FAIL "+name);}catch(InvalidDataException){checks++;}}
+var guid=Guid.NewGuid();const string room=TargetPreviewProfile.RoomId;var now=DateTimeOffset.FromUnixTimeSeconds(1100);
+var session=new IdentityPreviewSession(guid,room,1000);
+var first=new IdentityPreviewFrame(guid,1,room,1,123,1001,0x7bff,"wxid_fixture:\n07.19各20米");
+Check(session.Accept(first with{Session=Guid.NewGuid()},now)==IdentityDecision.WrongSession,"stale session");
+Check(session.Accept(first with{RoomId="other@chatroom"},now)==IdentityDecision.NotSelected,"other group");
+Check(session.Accept(first with{Epoch=2},now)==IdentityDecision.StaleGrant,"stale grant");
+Check(session.Accept(first with{ServerId=0},now)==IdentityDecision.MissingIdentity,"no invented ID");
+Check(session.Accept(first with{ServerId=ulong.MaxValue},now)==IdentityDecision.MissingIdentity,"signed ID range");
+Check(session.Accept(first with{HasBits=0x10},now)==IdentityDecision.MissingIdentity,"missing flags");
+Check(session.Accept(first with{SentUnix=999},now)==IdentityDecision.Historical,"pre-start body rejected");
+Check(session.Snapshot().Length==0&&session.Historical==1,"history not retained");
+Check(session.Accept(first with{SentUnix=1401},now)==IdentityDecision.FutureClock,"future clock");
+Reject(()=>session.Accept(first with{Sequence=2},now),"missing sequence");
+Reject(()=>session.Accept(first with{RawText="a\0b"},now),"embedded null");
+Reject(()=>session.Accept(first with{RawText=new string('中',1366)},now),"UTF8 byte limit");
+Check(session.Accept(first,now)==IdentityDecision.Candidate,"first candidate");
+Check(session.Snapshot()[0].Result.IsRecognized&&session.Snapshot()[0].RawText==first.RawText,"sender prefix stripped only for recognition");
+Check(session.Accept(first,now)==IdentityDecision.Duplicate,"same sequence replay");
+Reject(()=>session.Accept(first with{RawText="11/30"},now),"sequence conflict");
+Check(session.Accept(first with{Sequence=2},now)==IdentityDecision.Duplicate,"same ID on a new callback");
+Check(session.Snapshot().Length==1,"repeated callback not a second message");
+Reject(()=>session.Accept(first with{Sequence=3,RawText="11/30"},now),"same ID different body");
+Reject(()=>session.Accept(first with{Sequence=3,SentUnix=1002},now),"same ID different time");
+Check(session.Accept(first with{Sequence=3,ServerId=124},now)==IdentityDecision.Candidate,"same text different ID preserved");
+Check(session.Accept(first with{Sequence=4,ServerId=125,RawText="测试普通消息"},now)==IdentityDecision.Candidate,"ordinary text retained");
+Check(session.Snapshot().Count(x=>!x.Result.IsRecognized)==1,"unclassified retained");
+Check(session.Snapshot().Length==3&&session.Duplicates==2,"counts");
+session.Stop();Check(session.Accept(first with{Sequence=5,ServerId=126},now)==IdentityDecision.WrongSession,"stop rejects late frames");
+Console.WriteLine($"PASS {checks} synthetic body/identity pairing checks; in-memory only, no real body, database or accounting.");

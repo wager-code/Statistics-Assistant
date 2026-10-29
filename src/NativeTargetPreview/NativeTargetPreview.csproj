@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework><OutputType>Exe</OutputType><RuntimeIdentifier>win-x64</RuntimeIdentifier><PlatformTarget>x64</PlatformTarget><SelfContained>true</SelfContained><PublishSingleFile>true</PublishSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract></PropertyGroup>
+ <ItemGroup><ProjectReference Include="../MessageAssistant.Receiving/MessageAssistant.Receiving.csproj"/><Compile Include="../NativeCounterProbe/Api.cs" Link="Api.cs"/><Compile Include="../NativeCounterProbe/SignatureTrust.cs" Link="SignatureTrust.cs"/><Compile Include="../NativeCounterProbe/SelfCheck.cs" Link="SelfCheck.cs"/></ItemGroup>
+</Project>

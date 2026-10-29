@@ -1,0 +1,77 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using NativeCounterProbe;
+using MessageAssistant.Receiving;
+if(args.Length is not (3 or 5)||args[0]!="--pid"||!int.TryParse(args[1],out int pid)||args[2] is not ("--metadata-only" or "--preview-test-group" or "--monitor-configured-groups"))return 2;
+bool monitor=args[2]=="--monitor-configured-groups";if(monitor&&args.Length!=3)return 2;
+bool preview=args[2]=="--preview-test-group";
+int duration=90;if(args.Length==5&&(args[3]!="--seconds"||!int.TryParse(args[4],out duration)||duration<90||duration>600))return 2;
+void Emit(string stage,object? value=null){Console.WriteLine(JsonSerializer.Serialize(new{At=DateTimeOffset.Now,Stage=stage,Value=value}));Console.Out.Flush();}
+const string clientHash="F487E4F56930456A25FB0D7B058C77E2DCD364E268D49BDFFF4DC0E3BE26BA36",room="56905722795@chatroom";
+IntPtr remote=IntPtr.Zero,local=IntPtr.Zero,stop=IntPtr.Zero,state=IntPtr.Zero,argumentSession=IntPtr.Zero;bool started=false,stopped=false,ownsMutex=false,stopArgumentSafe=true;FileStream? own=null;FileStream? existingFile=null;
+using var receiverMutex=new Mutex(false,@"Local\PersonalMessageAssistant.Identity."+pid);
+using var commandsStop=new CancellationTokenSource();var remoteCommands=new object();
+GroupMonitorSelection? configured=null;var selectionTracker=new GroupSelectionTracker();
+try{
+ if(monitor){if(!Console.IsInputRedirected||!Console.IsOutputRedirected)throw new InvalidOperationException("MonitorRequiresParentPipes");string? initial=Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();if(initial is null||initial.Length>32768)throw new InvalidOperationException("MonitorSelectionMissing");configured=JsonSerializer.Deserialize<GroupMonitorSelection>(initial)??throw new InvalidOperationException("MonitorSelectionInvalid");selectionTracker.Apply(configured);preview=configured.CaptureBodies;}
+ try{ownsMutex=receiverMutex.WaitOne(0);}catch(AbandonedMutexException){ownsMutex=true;}
+ if(!ownsMutex)throw new InvalidOperationException("IdentityProbeAlreadyRunning");
+ using var process=Process.GetProcessById(pid);if(process.ProcessName!="Weixin")throw new InvalidOperationException("WrongTarget");long start=process.StartTime.ToUniversalTime().Ticks;
+ var client=process.Modules.Cast<ProcessModule>().Single(x=>x.ModuleName.Equals("Weixin.dll",StringComparison.OrdinalIgnoreCase));
+ using var file=File.Open(client.FileName,FileMode.Open,FileAccess.Read,FileShare.Read);
+ if(client.FileVersionInfo.FileVersion!="4.1.10.27"||Convert.ToHexString(SHA256.HashData(file))!=clientHash||!SignatureTrust.IsTencentSigned(client.FileName))throw new InvalidOperationException("ClientProfileMismatch");file.Position=0;
+ using var pe=new PEReader(file,PEStreamOptions.LeaveOpen);if(pe.PEHeaders.CoffHeader.Machine!=Machine.Amd64)throw new InvalidOperationException("X64Required");
+ const int rva=0x16d5180;var section=pe.PEHeaders.SectionHeaders.Single(x=>rva-5>=x.VirtualAddress&&rva+16<=x.VirtualAddress+x.SizeOfRawData);file.Position=(long)section.PointerToRawData+rva-5-section.VirtualAddress;var original=new byte[21];file.ReadExactly(original);
+ if(!original.AsSpan().SequenceEqual(Convert.FromHexString("CCCCCCCCCC5541574156415541545657534881ECD8")))throw new InvalidOperationException("EntryPrefixMismatch");
+ remote=Api.OpenProcess(0x0010043a,false,pid);if(remote==IntPtr.Zero)throw new InvalidOperationException("OpenFailed");IntPtr entry=client.BaseAddress+rva-5;
+ if(!Api.Read(remote,entry,21).AsSpan().SequenceEqual(original))throw new InvalidOperationException("AnotherActiveHook_NoChaining");
+ string path=Path.Combine(AppContext.BaseDirectory,"NativeGroupReceiverV08.dll");own=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read);if(ProbeManifest.DllSha256.Length!=64||Convert.ToHexString(SHA256.HashData(own))!=ProbeManifest.DllSha256)throw new InvalidOperationException("OwnDllFingerprintMismatch");
+ var existing=process.Modules.Cast<ProcessModule>().SingleOrDefault(x=>x.ModuleName.Equals("NativeGroupReceiverV08.dll",StringComparison.OrdinalIgnoreCase));
+ if(existing!=null&&!string.Equals(existing.FileName,path,StringComparison.OrdinalIgnoreCase)){
+  existingFile=File.Open(existing.FileName,FileMode.Open,FileAccess.Read,FileShare.Read);
+  if(Convert.ToHexString(SHA256.HashData(existingFile))!=ProbeManifest.DllSha256)throw new InvalidOperationException("ExistingOwnedProbeFingerprintDiffers");
+ }
+ local=NativeLibrary.Load(path);var loader=Api.GetProcAddress(Api.GetModuleHandle("kernel32.dll"),"LoadLibraryW");if(Api.VirtualQuery(loader,out var region,(UIntPtr)Marshal.SizeOf<Api.MemoryRegion>())==UIntPtr.Zero)throw new InvalidOperationException("LoaderUnknown");var ownerPath=new StringBuilder(32768);Api.GetModuleFileName(region.AllocationBase,ownerPath,ownerPath.Capacity);var owner=process.Modules.Cast<ProcessModule>().Single(x=>string.Equals(x.FileName,ownerPath.ToString(),StringComparison.OrdinalIgnoreCase));
+ if(existing==null){byte[] encoded=Encoding.Unicode.GetBytes(path+'\0');IntPtr allocated=Api.VirtualAllocEx(remote,IntPtr.Zero,(UIntPtr)encoded.Length,0x3000,0x04);if(allocated==IntPtr.Zero)throw new InvalidOperationException("ArgumentAllocationFailed");bool returned=false;try{Api.Write(remote,allocated,encoded);Api.Call(remote,owner.BaseAddress+checked((int)(loader.ToInt64()-region.AllocationBase.ToInt64())),allocated);returned=true;}finally{if(returned)Api.VirtualFreeEx(remote,allocated,UIntPtr.Zero,0x8000);}}
+ process.Refresh();if(process.StartTime.ToUniversalTime().Ticks!=start)throw new InvalidOperationException("TargetChanged");var module=existing?.BaseAddress??process.Modules.Cast<ProcessModule>().Single(x=>string.Equals(x.FileName,path,StringComparison.OrdinalIgnoreCase)).BaseAddress;
+ IntPtr Export(string name)=>module+checked((int)(NativeLibrary.GetExport(local,name).ToInt64()-local.ToInt64()));state=Export("ReceiverState");stop=Export("ReceiverStop");var meta=Export("ReceiverMessageMeta");var stats=Export("ReceiverLiveStatistics");
+ if(existing!=null){var prior=Api.Read(remote,state,424);if(BinaryPrimitives.ReadUInt32LittleEndian(prior)!=0x57585231||BinaryPrimitives.ReadUInt32LittleEndian(prior.AsSpan(8))!=3||BinaryPrimitives.ReadUInt64LittleEndian(prior.AsSpan(88))!=0||BinaryPrimitives.ReadUInt32LittleEndian(prior.AsSpan(96))!=1||BinaryPrimitives.ReadUInt32LittleEndian(prior.AsSpan(100))!=0||BinaryPrimitives.ReadUInt32LittleEndian(prior.AsSpan(124))!=(uint)pid||BinaryPrimitives.ReadUInt32LittleEndian(prior.AsSpan(132))!=0)throw new InvalidOperationException("ExistingProbeNotSafelyStopped");Emit("KnownStoppedProbeVerified",new{FingerprintMatched=true,EntryOriginal=true,Active=0,ReusingOwnRetainedTrampoline=true});}
+ byte[] session=(configured?.Session??Guid.NewGuid()).ToByteArray(),config=new byte[312];void U32(byte[] bytes,int at,uint value)=>BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(at,4),value);
+ U32(config,0,0x57585231);U32(config,4,1);U32(config,8,(uint)Environment.ProcessId);U32(config,12,(uint)pid);U32(config,16,4);U32(config,20,1);U32(config,24,1);U32(config,28,0x4752504d);session.CopyTo(config,32);BinaryPrimitives.WriteUInt64LittleEndian(config.AsSpan(304,8),preview?0UL:1UL);Api.Write(remote,state+112,config);
+ long since=configured?.StartedUnix??DateTimeOffset.UtcNow.ToUnixTimeSeconds()+1;var groups=configured?.EncodeNative()??new byte[17440];if(!monitor){U32(groups,0,0x57585231);U32(groups,4,1);U32(groups,8,1);U32(groups,12,1);session.CopyTo(groups,16);Encoding.ASCII.GetBytes(room).CopyTo(groups,32);U32(groups,288,1);BinaryPrimitives.WriteUInt64LittleEndian(groups.AsSpan(296,8),(ulong)since);}Api.Write(remote,Export("ReceiverGroupRequest"),groups);
+ argumentSession=Api.VirtualAllocEx(remote,IntPtr.Zero,(UIntPtr)16,0x3000,0x04);if(argumentSession==IntPtr.Zero)throw new InvalidOperationException("SessionAllocationFailed");Api.Write(remote,argumentSession,session);
+ uint result=Api.Call(remote,Export("ReceiverStartSelectedGroups"),IntPtr.Zero);if(result!=0)throw new InvalidOperationException("IdentityProbeStartRefused_"+result);started=true;
+ Emit(monitor?"GroupMonitorStarted":"IdentityWindowStarted",new{Session=new Guid(session),RoomId=monitor?null:room,Groups=configured?.Groups.Length,Revision=configured?.Revision,Seconds=monitor?(int?)null:duration,Since=DateTimeOffset.FromUnixTimeSeconds(since),BodyCaptureEnabled=preview,DatabaseWritesEnabled=false,MoneyEnabled=false});
+ ulong last=0;var ids=new HashSet<ulong>();var clock=Stopwatch.StartNew();
+ int requestedStop=0,acceptCommands=1;string? commandFailure=null;
+ if(Console.IsInputRedirected)_=Task.Run(async()=>{try{while(await Console.In.ReadLineAsync(commandsStop.Token) is{} command){if(Volatile.Read(ref acceptCommands)==0)break;if(command=="stop"){Interlocked.Exchange(ref requestedStop,1);break;}if(!monitor)continue;if(command.Length>32768)throw new InvalidDataException("MonitorCommandTooLarge");var next=JsonSerializer.Deserialize<GroupMonitorSelection>(command)??throw new InvalidDataException("MonitorCommandInvalid");selectionTracker.Apply(next);lock(remoteCommands){if(Volatile.Read(ref acceptCommands)==0)break;Volatile.Write(ref configured,next);Api.Write(remote,Export("ReceiverGroupRequest"),next.EncodeNative());if(Api.Call(remote,Export("ReceiverApplyGroups"),IntPtr.Zero)!=0)throw new InvalidOperationException("MonitorGroupUpdateFailed");Emit("GroupMonitorUpdated",new{Revision=next.Revision,Groups=next.Groups.Length});}}if(preview||monitor)Interlocked.Exchange(ref requestedStop,1);}catch(OperationCanceledException){}catch(Exception ex){Volatile.Write(ref commandFailure,ex is InvalidOperationException?ex.Message:ex.GetType().Name);Interlocked.Exchange(ref requestedStop,1);}});
+ var strictUtf8=new UTF8Encoding(false,true);
+ void Drain(){var header=Api.Read(remote,state,424);if(!header.AsSpan(144,16).SequenceEqual(session))throw new InvalidOperationException("NativeLeaseChanged");ulong published=BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(64));if(published>long.MaxValue||published<last)throw new InvalidOperationException("SequenceInvalid");if(published-last>32)throw new InvalidOperationException("IdentityRingGap_StopAndReview");
+  for(ulong sequence=last+1;sequence<=published;sequence++){
+   IntPtr item=meta+checked((int)((sequence-1)%32))*32;var before=Api.Read(remote,item,32);if(BinaryPrimitives.ReadUInt64LittleEndian(before)!=sequence)break;
+   byte[]? slot=null;IntPtr slotAddress=state+9128+checked((int)((sequence-1)%32))*4376;
+   if(preview||monitor){slot=Api.Read(remote,slotAddress,preview?4376:280);if(BinaryPrimitives.ReadUInt64LittleEndian(slot)!=sequence)break;}
+   var after=Api.Read(remote,item,32);if(!before.AsSpan().SequenceEqual(after))break;
+   if((preview||monitor)&&BinaryPrimitives.ReadUInt64LittleEndian(Api.Read(remote,slotAddress,8))!=sequence)break;
+   ulong id=BinaryPrimitives.ReadUInt64LittleEndian(before.AsSpan(8));uint sent=BinaryPrimitives.ReadUInt32LittleEndian(before.AsSpan(16)),bits=BinaryPrimitives.ReadUInt32LittleEndian(before.AsSpan(20)),epoch=BinaryPrimitives.ReadUInt32LittleEndian(before.AsSpan(24));bool duplicate=!monitor&&!ids.Add(id);string actualRoom=room;
+   if(preview||monitor){if(slot is null)throw new InvalidOperationException("IdentityBodyPairMissing");int roomEnd=Array.IndexOf(slot,(byte)0,24,256);if(roomEnd<25||BinaryPrimitives.ReadUInt32LittleEndian(slot.AsSpan(16))!=epoch)throw new InvalidOperationException("IdentityBodyPairInvalid");actualRoom=strictUtf8.GetString(slot,24,roomEnd-24);
+    if(monitor){var grant=Volatile.Read(ref configured)!.Groups.SingleOrDefault(x=>x.RoomId==actualRoom);if(grant is null||grant.Epoch!=epoch||sent<grant.SinceUnix){last=sequence;Emit("GroupMonitorDiscarded",new{Sequence=sequence,Reason="StaleGroupGrant"});continue;}}else if(actualRoom!=room||epoch!=1)throw new InvalidOperationException("IdentityBodyPairInvalid");
+   }
+   if(preview){if(slot is null)throw new InvalidOperationException("IdentityBodyPairMissing");uint length=BinaryPrimitives.ReadUInt32LittleEndian(slot.AsSpan(20));
+    if(length==0||length>4095||slot[280+(int)length]!=0||slot.AsSpan(280,(int)length).Contains((byte)0))throw new InvalidOperationException("IdentityBodyPairInvalid");
+    // The only body transport is the parent's redirected pipe. Never use file logging for preview mode.
+    Emit(monitor?"GroupReceipt":"IdentityReceipt",new{Session=new Guid(session),Sequence=sequence,RoomId=actualRoom,Epoch=epoch,ServerId=id,SentUnix=sent,HasBits=bits,RawText=strictUtf8.GetString(slot,280,(int)length)});
+   }else Emit(monitor?"GroupMetadata":"IdentityMetadata",new{Sequence=sequence,RoomId=monitor?actualRoom:null,Epoch=epoch,ServerId=id.ToString(),SentAt=DateTimeOffset.FromUnixTimeSeconds(sent),HasBits=$"0x{bits:X}",DuplicateIdObserved=duplicate,BodyRead=false});last=sequence;
+  }
+ }
+ while((monitor||clock.Elapsed.TotalSeconds<duration)&&Volatile.Read(ref requestedStop)==0){var leaseState=Api.Read(remote,state,424);if(!leaseState.AsSpan(144,16).SequenceEqual(session)||BinaryPrimitives.ReadUInt32LittleEndian(leaseState.AsSpan(132))!=1)throw new InvalidOperationException("NativeLeaseChanged");Drain();Thread.Sleep(100);}
+ Interlocked.Exchange(ref acceptCommands,0);commandsStop.Cancel();uint ended;lock(remoteCommands){stopArgumentSafe=false;ended=Api.Call(remote,stop,argumentSession);stopArgumentSafe=true;stopped=true;}Drain();if(commandFailure!=null)throw new InvalidOperationException("MonitorCommandFailed_"+commandFailure);
+ var final=Api.Read(remote,state,112);var counters=Api.Read(remote,stats,32);bool restored=Api.Read(remote,entry,21).AsSpan().SequenceEqual(original);bool drained=BinaryPrimitives.ReadUInt64LittleEndian(final.AsSpan(88))==0&&BinaryPrimitives.ReadUInt32LittleEndian(final.AsSpan(100))==0;ulong publishedFinal=BinaryPrimitives.ReadUInt64LittleEndian(final.AsSpan(64));
+ Emit(monitor?"GroupMonitorCompleted":"IdentityCompleted",new{Calls=BinaryPrimitives.ReadUInt64LittleEndian(final.AsSpan(16)),Published=publishedFinal,Consumed=last,DistinctIds=monitor?(int?)null:ids.Count,HistoricalSkipped=BinaryPrimitives.ReadUInt64LittleEndian(counters),MissingIdentity=BinaryPrimitives.ReadUInt64LittleEndian(counters.AsSpan(8)),NotSelected=BinaryPrimitives.ReadUInt64LittleEndian(counters.AsSpan(16)),ClockRejected=BinaryPrimitives.ReadUInt64LittleEndian(counters.AsSpan(24)),BodyReadAttempts=BinaryPrimitives.ReadUInt64LittleEndian(final.AsSpan(56)),Invalid=BinaryPrimitives.ReadUInt64LittleEndian(final.AsSpan(80)),Dropped=BinaryPrimitives.ReadUInt64LittleEndian(final.AsSpan(72)),EntryRestored=restored,Drained=drained,DatabaseWritten=false,MoneyEnabled=false});return ended==0&&restored&&drained&&publishedFinal==last?0:4;
+}catch(Exception ex){Emit("Failed",new{Reason=ex is InvalidOperationException?ex.Message:ex.GetType().Name});return 4;}
+finally{commandsStop.Cancel();if(started&&!stopped&&remote!=IntPtr.Zero&&stop!=IntPtr.Zero){try{lock(remoteCommands){stopArgumentSafe=false;Api.Call(remote,stop,argumentSession);stopArgumentSafe=true;}}catch{}}if(argumentSession!=IntPtr.Zero&&stopArgumentSafe)Api.VirtualFreeEx(remote,argumentSession,UIntPtr.Zero,0x8000);if(local!=IntPtr.Zero)NativeLibrary.Free(local);if(remote!=IntPtr.Zero)Api.CloseHandle(remote);existingFile?.Dispose();own?.Dispose();if(ownsMutex)receiverMutex.ReleaseMutex();}

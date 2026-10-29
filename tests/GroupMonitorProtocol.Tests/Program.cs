@@ -1,0 +1,11 @@
+using System.Buffers.Binary;
+using MessageAssistant.Receiving;
+int count=0;void Check(bool ok){if(!ok)throw new Exception("Protocol check failed");count++;}void Reject(Action action){try{action();throw new Exception("Expected rejection");}catch(Exception ex)when(ex is InvalidDataException or ArgumentException){count++;}}
+Guid id=Guid.NewGuid();var first=new GroupMonitorSelection(id,1000,1,false,[new("one@chatroom",1,1000)]);first.Validate();count++;
+var encoded=first.EncodeNative();Check(encoded.Length==17440);Check(BinaryPrimitives.ReadUInt32LittleEndian(encoded)==0x57585231);Check(BinaryPrimitives.ReadUInt32LittleEndian(encoded.AsSpan(8))==1);Check(new Guid(encoded.AsSpan(16,16))==id);Check(BinaryPrimitives.ReadUInt32LittleEndian(encoded.AsSpan(288))==1);Check(BinaryPrimitives.ReadUInt64LittleEndian(encoded.AsSpan(296))==1000);
+Reject(()=> (first with{Session=Guid.Empty}).Validate());Reject(()=> (first with{Groups=[new("wxid_friend",1,1000)]}).Validate());Reject(()=> (first with{Groups=[new("one@chatroom",0,1000)]}).Validate());Reject(()=> (first with{Groups=[new("one@chatroom",1,999)]}).Validate());Reject(()=> (first with{Groups=[new("one@chatroom",1,1000),new("one@chatroom",2,1000)]}).Validate());Reject(()=> (first with{Groups=Enumerable.Range(0,65).Select(n=>new GroupGrant($"room{n}@chatroom",1,1000)).ToArray()}).Validate());
+Reject(()=>first.Validate(first));Reject(()=>(first with{Revision=2,Session=Guid.NewGuid()}).Validate(first));Reject(()=>(first with{Revision=2,CaptureBodies=true}).Validate(first));Reject(()=>(first with{Revision=2,Groups=[new("one@chatroom",1,1001)]}).Validate(first));
+var paused=first with{Revision=2,Groups=[]};paused.Validate(first);count++;Check(BinaryPrimitives.ReadUInt32LittleEndian(paused.EncodeNative().AsSpan(8))==0);
+var resumed=first with{Revision=3,Groups=[new("one@chatroom",2,1010)]};resumed.Validate(paused);count++;resumed.Validate(first);count++;Reject(()=>(first with{Revision=4,Groups=[new("one@chatroom",1,1000)]}).Validate(resumed));
+var tracker=new GroupSelectionTracker();tracker.Apply(first);tracker.Apply(paused);Reject(()=>tracker.Apply(first with{Revision=3}));tracker.Apply(resumed);Check(tracker.Current==resumed);
+Console.WriteLine($"PASS {count} synthetic whitelist/epoch/startup protocol checks; no live receiver, body or database.");

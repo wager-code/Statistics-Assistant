@@ -1,0 +1,17 @@
+LIBRARY NativeGroupReceiver
+EXPORTS
+ ReceiverState DATA
+ ReceiverStart
+ ReceiverStartCounts
+ ReceiverStartRouting
+ReceiverStartTargetPreview
+ ReceiverStartSelectedGroups
+ ReceiverApplyGroups
+ ReceiverGroupRequest DATA
+ ReceiverMessageMeta DATA
+ ReceiverLiveStatistics DATA
+ ReceiverPause
+ ReceiverResume
+ ReceiverStop
+ ReceiverAttachSynthetic
+ ReceiverArmSyntheticWatchdog

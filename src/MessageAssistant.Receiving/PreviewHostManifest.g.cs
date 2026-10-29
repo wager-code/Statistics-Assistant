@@ -1,0 +1,1 @@
+namespace MessageAssistant.Receiving;public static class PreviewHostManifest {public const string ExeSha256="8A4DCBB4E705BE5380F69E959E87C63AD6A1337FC891BED40EBD42493F7CB5E6";}

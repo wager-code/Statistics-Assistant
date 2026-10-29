@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net9.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+ <ItemGroup>
+  <Compile Include="../../src/HookSdkConnectionProbe/SdkMetadataDecoder.cs" Link="SdkMetadataDecoder.cs" />
+  <Compile Include="../../src/HookSdkConnectionProbe/MetadataAttachment.cs" Link="MetadataAttachment.cs" />
+  <Compile Include="../../src/HookSdkConnectionProbe/NativeSdk.cs" Link="NativeSdk.cs" />
+ </ItemGroup>
+</Project>

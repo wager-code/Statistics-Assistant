@@ -1,0 +1,12 @@
+<Application x:Class="MessageAssistant.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Application.Resources><ResourceDictionary>
+  <ResourceDictionary.MergedDictionaries><XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls"/></ResourceDictionary.MergedDictionaries>
+  <Color x:Key="SystemAccentColor">#178462</Color>
+  <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#178462"/>
+  <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#167653"/>
+  <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#126449"/>
+  <SolidColorBrush x:Key="AccentButtonBackground" Color="#178462"/>
+  <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#167653"/>
+  <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#126449"/>
+ </ResourceDictionary></Application.Resources>
+</Application>
