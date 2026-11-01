@@ -38,6 +38,7 @@ pwsh -NoProfile -File scripts/Build-Msix.ps1 -ApplicationDirectory '<同一目�
 - [使用说明](docs/ASSISTANT-V0.9.md)
 - [验证记录](docs/ASSISTANT-V0.9-VALIDATION.md)
 - [逐项验收清单](docs/USER-ACCEPTANCE-V0.9.md)
+- [玩法知识库](docs/lottery-knowledge/README.md)（已确认口径、教学示例与待补充规则；仅文档）
 - [架构](docs/ARCHITECTURE.md)
 - [通知接口可行性](docs/FEASIBILITY.md)
 - [导入样例](samples/import)
