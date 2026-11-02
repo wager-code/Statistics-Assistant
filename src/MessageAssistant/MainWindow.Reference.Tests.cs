@@ -36,7 +36,7 @@ public sealed partial class MainWindow
    if(SidebarBrand.Visibility!=Visibility.Visible||SidebarBrand.ActualWidth<=0||SidebarBrand.ActualHeight<=0)throw new InvalidOperationException("Missing brand header: "+name);
    var bounds=PageTitle.TransformToVisual(Root).TransformBounds(new Windows.Foundation.Rect(0,0,PageTitle.ActualWidth,PageTitle.ActualHeight));
    if(Math.Abs(bounds.Width-PageTitle.ActualWidth)>0.1||Math.Abs(bounds.Height-PageTitle.ActualHeight)>0.1||Math.Abs(ShellLayout.ActualWidth-Root.ActualWidth)>0.1)throw new InvalidOperationException("Unexpected whole-window scaling: "+name);
-   if(PageTitle.FontSize!=(IsMessagePage?32:28)||ShellLayout.ColumnDefinitions[0].ActualWidth!=200)throw new InvalidOperationException("Inconsistent shell typography or navigation width");
+   if(PageTitle.FontSize!=26||ShellLayout.ColumnDefinitions[0].ActualWidth!=200||CompactReceptionText.FontSize!=13)throw new InvalidOperationException("Inconsistent shell typography or navigation width");
    if(IsMessagePage)AssertTabVisuals(AllMessagesTab,RecognizedMessagesTab,UnknownMessagesTab);
    if(_page=="parser")ParserPage.AssertPreviewTabs();
    if(_page=="alerts")AlertPage.AssertTimeFieldsVisible();
@@ -65,10 +65,11 @@ public sealed partial class MainWindow
   await Size(1568,904);await CaptureElementAsync(MainContentRegion,directory,"03-message-content-reference.png");shots.Add("03-message-content-reference");
   var tableBounds=MessageTablePanel.TransformToVisual(MainContentRegion).TransformBounds(new Windows.Foundation.Rect(0,0,MessageTablePanel.ActualWidth,MessageTablePanel.ActualHeight));
   var detailBounds=DetailCard.TransformToVisual(MainContentRegion).TransformBounds(new Windows.Foundation.Rect(0,0,DetailCard.ActualWidth,DetailCard.ActualHeight));
-  if(Math.Abs(tableBounds.X-20)>2||Math.Abs(tableBounds.Width-860)>4||Math.Abs(tableBounds.Y-230)>8||Math.Abs(detailBounds.X-894)>4||Math.Abs(detailBounds.Width-458)>4)throw new InvalidOperationException("Message reference panel geometry drifted");
+  if(Math.Abs(tableBounds.X-16)>2||tableBounds.Y>205||detailBounds.Width is <279 or >381||Math.Abs(detailBounds.X-tableBounds.Right-12)>2||Math.Abs(detailBounds.Right-(MainContentRegion.ActualWidth-16))>2||SearchBox.FontSize!=14||ReviewMarketBox.FontSize!=14)throw new InvalidOperationException("Compact message panel geometry or typography drifted");
   messageGeometry=new{ContentWidth=MainContentRegion.ActualWidth,ContentHeight=MainContentRegion.ActualHeight,Table=new{tableBounds.X,tableBounds.Y,tableBounds.Width,tableBounds.Height},Details=new{detailBounds.X,detailBounds.Y,detailBounds.Width,detailBounds.Height}};
   ReviewDetailsExpander.IsExpanded=true;await Task.Delay(60);if(FindVisualName(ReviewDetailsExpander,"ExpanderContent") is not {} content||content.Visibility!=Visibility.Visible)throw new InvalidOperationException("History did not expand");ReviewDetailsExpander.IsExpanded=false;
   await Size(1280,800);
+  await Frame("03-messages-1200",1200,800);await Size(1280,800);
   await Dialog(()=>EditResultDialogClick(this,new()),"B-correction");
   SelectPage("unknown");await Shot("06-pending-messages");
   SelectPage("monitors");MonitorPage.Configure(Store);await Size(1584,945);await Shot("04-monitor-groups");
@@ -84,17 +85,20 @@ public sealed partial class MainWindow
   await LoadImportPreviewAsync(".txt",System.Text.Encoding.UTF8.GetBytes("新澳特码07.19各20米\n测试普通消息"));
   await Dialog(()=>_=ShowImportDialogAsync("synthetic-preview.txt"),"F-import-preview");
   SelectPage("alerts");await Shot("10-alerts-startup");
+  var clients=new MessageAssistant.Receiving.WeChatClientSelection(new SyntheticClientCatalog());await clients.RefreshAsync();clients.Select(clients.Clients[0].Process);RenderAccountChoices(clients);SelectPage("accounts");await Shot("15-wechat-accounts");
   SelectPage("input");await Shot("11-manual-input");
   SelectPage("rules");await Shot("12-keyword-rules");
   SelectPage("audit");await Shot("13-audit-records");
   SelectPage("receive");await ReceivePage.RunSyntheticSmokeAsync();await Shot("14-receive-diagnostics");ReceivePage.Shutdown();
   if(Store.Stats().Total!=expected)throw new InvalidOperationException("Preview unexpectedly changed messages");
   var pagination=await RunNumberedPaginationSmokeAsync();
-  return new{Success=true,SyntheticOnly=true,LiveReceiverEnabled=false,UserDatabaseTouched=false,TypographyMode="NativeDIP",BrandVisibleOnEveryPage=true,ExtraWindowZoomRemoved=true,Layouts=layouts,MessageGeometry=messageGeometry,ScreenshotMessages=expected,Pagination=pagination,Parser=parser,ParserComparison=parserComparisonResult,Screenshots=shots,NotRealWeChatAcceptance=true};
+  await Size(1200,800);var scrolling=await RunMessageScrollSmokeAsync();await CaptureRootAsync(directory,"03-message-scrollbar.png");shots.Add("03-message-scrollbar");
+  var defaultPlain=await RunDefaultPlainOverviewSmokeAsync();await CaptureRootAsync(directory,"01-overview-default-plain-60.png");shots.Add("01-overview-default-plain-60");
+  return new{Success=true,SyntheticOnly=true,LiveReceiverEnabled=false,UserDatabaseTouched=false,TypographyMode="NativeDIP",BrandVisibleOnEveryPage=true,ExtraWindowZoomRemoved=true,Layouts=layouts,MessageGeometry=messageGeometry,ScreenshotMessages=expected,FinalFixtureMessages=Store.Stats().Total,Pagination=pagination,MessageScrolling=scrolling,DefaultPlainOverview=defaultPlain,Parser=parser,ParserComparison=parserComparisonResult,Screenshots=shots,NotRealWeChatAcceptance=true};
  }
  private async Task<object> RunNumberedPaginationSmokeAsync()
  {
-  for(int i=1;i<=49;i++)Service.Submit($"{i:00}/1","分页验收（合成）",MessageOrigin.Synthetic);
+  for(int i=1;i<=49;i++)Service.Submit(i==49?"49各\n1":$"{i:00}/1","分页验收（合成）",MessageOrigin.Synthetic);
   _selectedId=null;messagePage=0;SelectPage("messages");RefreshMessages();Root.UpdateLayout();
   var first=((IEnumerable<MessageRecord>)MessageList.ItemsSource).Select(x=>x.Id).ToHashSet();
   if(first.Count!=50||MessagePageButtons.Children.Count!=2)throw new InvalidOperationException("Numbered pagination first page mismatch");
@@ -103,5 +107,36 @@ public sealed partial class MainWindow
   var second=((IEnumerable<MessageRecord>)MessageList.ItemsSource).Select(x=>x.Id).ToArray();
   if(messagePage!=1||second.Length!=5||second.Any(first.Contains))throw new InvalidOperationException("Numbered pagination button did not select the second page");
   return new{Rows=55,FirstPage=50,SecondPage=second.Length,Distinct=true};
+ }
+ private async Task<object> RunMessageScrollSmokeAsync()
+ {
+  messagePage=0;BindMessagePage(null);Root.UpdateLayout();await Task.Delay(150);MessageListLoaded(MessageList,new());SyncMessageScroll();
+  if(messageScrollViewer is not {} viewer||viewer.ScrollableHeight<=0||!MessageVerticalScrollBar.IsEnabled||MessageVerticalScrollBar.ActualWidth<12)throw new InvalidOperationException("Persistent scrollbar was not attached to overflowing messages");
+  var first=((IEnumerable<MessageRecord>)MessageList.ItemsSource).First();var container=MessageList.ContainerFromIndex(0) as FrameworkElement??throw new InvalidOperationException("Multiline fixture row not realized");
+  var preview=FindVisualName(container,"MessagePreviewText") as TextBlock;
+  if(!first.RawText.Contains('\n')||preview is null||preview.Text.Contains('\n')||preview.MaxLines!=1)throw new InvalidOperationException("Compact row lost raw multiline text or rendered several lines");
+  double headerY=MessageTableHeaderHost.TransformToVisual(Root).TransformPoint(new(0,0)).Y,target=viewer.ScrollableHeight/2;
+  var peer=new Microsoft.UI.Xaml.Automation.Peers.ScrollBarAutomationPeer(MessageVerticalScrollBar);
+  var range=(Microsoft.UI.Xaml.Automation.Provider.IRangeValueProvider)peer.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.RangeValue);
+  // Materializing virtual rows can refine the extent. As a thumb drag does,
+  // update the requested position against that live range until it settles.
+  for(int attempt=0;attempt<4;attempt++){target=viewer.ScrollableHeight/2;range.SetValue(target);await Task.Delay(120);if(Math.Abs(viewer.VerticalOffset-target)<=2)break;}
+  if(Math.Abs(viewer.VerticalOffset-target)>2||Math.Abs(MessageTableHeaderHost.TransformToVisual(Root).TransformPoint(new(0,0)).Y-headerY)>1)throw new InvalidOperationException($"Native scroll mismatch: target {target}, offset {viewer.VerticalOffset}, bar {MessageVerticalScrollBar.Value}, max {viewer.ScrollableHeight}, header {headerY}/{MessageTableHeaderHost.TransformToVisual(Root).TransformPoint(new(0,0)).Y}");
+  viewer.ChangeView(null,viewer.ScrollableHeight,null,true);await Task.Delay(100);if(Math.Abs(MessageVerticalScrollBar.Value-viewer.VerticalOffset)>2)throw new InvalidOperationException("Content scrolling did not synchronize the scrollbar");
+  range.SetValue(0);await Task.Delay(100);
+  return new{NativeRangeInteraction=true,BidirectionalSynchronization=true,PinnedHeader=true,SingleLinePreviewPreservesRaw=true,TrackWidthDip=MessageVerticalScrollBar.ActualWidth,ActualMouseDragTested=false};
+ }
+ private async Task<object> RunDefaultPlainOverviewSmokeAsync()
+ {
+  const string group="旧记录默认平码（合成）";var ids=new List<string>();
+  foreach(string text in new[]{"49/20","17 19各20米"}){
+   string id=Guid.NewGuid().ToString("N");ids.Add(id);var result=NumberAmountParser.Parse(text) with{SourceLabel="澳门|未注明"};Store.Add(new(id,TextIdentity.Fingerprint(group,text,MessageOrigin.Synthetic),group,text,MessageOrigin.Synthetic,DateTimeOffset.Now,result,result));
+  }
+  SelectPage("overview");OverviewDemoBox.IsChecked=true;OverviewGroupBox.Text=group;
+  syncingConversations=true;try{OverviewConversationBox.ItemsSource=new[]{new ConversationChoice(group,group)};OverviewConversationBox.SelectedIndex=0;}finally{syncingConversations=false;}
+  _overviewMarket="澳门";_overviewPlay="平码";ClassificationSegments();await RefreshOverviewAsync();Root.UpdateLayout();
+  if(OverviewMoney.Text!="60元"||OverviewIncluded.Text!="2条"||_numberBoardSnapshot?.Numbers[16].Amount!=20||_numberBoardSnapshot.Numbers[18].Amount!=20||_numberBoardSnapshot.Numbers[48].Amount!=20||PlayPlain.IsChecked!=true)throw new InvalidOperationException("Actual Macau/plain overview did not show legacy 60-yuan records");
+  if(ids.Any(id=>Store.Find(id)!.Current.SourceLabel!="澳门|未注明"||Store.Find(id)!.Revision!=0))throw new InvalidOperationException("Default play projection rewrote legacy payloads");
+  return new{Amount=60,Messages=2,LegacyLabelsUntouched=true,MacauPlainSelected=true};
  }
 }

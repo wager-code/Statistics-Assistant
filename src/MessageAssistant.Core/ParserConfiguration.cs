@@ -26,7 +26,14 @@ public static class MessageClassification
   if(!tag.Contains('|')&&value.IsRecognized&&value.Items.Length>0&&NumberAmountParser.HasValidTargets(value))return "澳门";
   return "待确认";
  }
- public static string Play(Recognition value)=>value.SourceLabel?.Split('|') is{Length:2} parts?parts[1]:value.Items.Length>0&&value.Items.All(x=>x.Kind==TargetKind.TailGroup)?"尾组":value.SourceLabel=="平特"?"平特":value.SourceLabel=="门特"?"特码":value.SourceLabel=="门"?"平码":"未注明";
+ private static bool DefaultPlain(Recognition value)=>value.IsRecognized&&value.Items.Length>0&&value.Items.All(x=>x.Kind==TargetKind.Number)&&NumberAmountParser.HasValidTargets(value)&&value.SourceLabel?.StartsWith("待确认|",StringComparison.Ordinal)!=true;
+ public static string Play(Recognition value)
+ {
+  string play=value.SourceLabel?.Split('|') is{Length:2} parts?parts[1]:value.Items.Length>0&&value.Items.All(x=>x.Kind==TargetKind.TailGroup)?"尾组":value.SourceLabel=="平特"?"平特":value.SourceLabel=="门特"?"特码":value.SourceLabel=="门"?"平码":"未注明";
+  // User-confirmed default also projects existing unspecified numeric records.
+  // Do not rewrite their initial recognition, payload, revisions or audit history.
+  return play=="未注明"&&DefaultPlain(value)?"平码":play;
+ }
  public static bool Matches(MessageRecord record,OverviewFilter filter)=>(filter.Market.Length==0||Market(record.Current)==filter.Market)&&(filter.Play.Length==0||Play(record.Current)==filter.Play);
  public static Recognition Parse(string raw,ParserConfiguration config)
  {
@@ -51,6 +58,7 @@ public static class MessageClassification
    var result=ZodiacNumberExpansion.ContainsAnimal(body)?ZodiacNumberExpansion.Parse(body,config.ZodiacTableVersion):atomic?NumberAmountParser.ParseAtomic(body):NumberAmountParser.Parse(body);
    if(!result.IsRecognized)return Recognition.Unknown(result.Evidence) with{SourceLabel=market.Length>0?market+"|"+play:null};
    if(result.Items.All(x=>x.Kind==TargetKind.TailGroup))play="尾组";
+   else if(play=="未注明"&&DefaultPlain(result))play="平码";
    result=result with{SourceLabel=(market.Length>0?market:"澳门")+"|"+play};
    return result;
   }

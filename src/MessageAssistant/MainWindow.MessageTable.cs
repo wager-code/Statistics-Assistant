@@ -7,12 +7,17 @@ public sealed partial class MainWindow
 {
  private int messagePage;
  private const int MessagePageSize=50;
+ private void MessageTableRowDataChanged(FrameworkElement sender,DataContextChangedEventArgs e){if(sender is Grid grid)UpdateMessageRowMetrics(grid);}
  private void MessageTableRowSizeChanged(object sender,SizeChangedEventArgs e)
  {
   if(sender is not Grid grid)return;
-  double horizontal=grid.ActualWidth<700?8:24;
-  foreach(var cell in grid.Children.OfType<Border>())cell.Padding=new Thickness(horizontal,10,horizontal,10);
-  if(grid.DataContext is MessageRecord row)grid.MinHeight=!row.IsRecognized&&row.RecognitionText.Any(char.IsDigit)?97:67;
+  UpdateMessageRowMetrics(grid);
+ }
+ private static void UpdateMessageRowMetrics(Grid grid)
+ {
+  double horizontal=grid.ActualWidth<520?8:10;
+  foreach(var cell in grid.Children.OfType<Border>())cell.Padding=new Thickness(horizontal,8,horizontal,8);
+  if(grid.DataContext is MessageRecord)grid.MinHeight=46;
  }
  private bool syncingMessageControls;
  private readonly DispatcherTimer messageFilterTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
@@ -54,7 +59,7 @@ public sealed partial class MainWindow
   MessagePageButtons.Children.Clear();int pages=Math.Max(1,(_shown.Count+MessagePageSize-1)/MessagePageSize);
   for(int index=Math.Max(0,messagePage-1);index<=Math.Min(pages-1,messagePage+1);index++)
   {
-   int target=index;var button=new Button{Content=(index+1).ToString(),MinWidth=44,Width=44,MinHeight=44,Padding=new Thickness(4),FontSize=20};
+   int target=index;var button=new Button{Content=(index+1).ToString(),MinWidth=32,Width=32,MinHeight=32,Padding=new Thickness(4),FontSize=14};
    if(index==messagePage)button.Style=(Style)Application.Current.Resources["AccentButtonStyle"];
    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button,$"第{index+1}页，共{pages}页");
    button.Click+=(_,_)=>{messagePage=target;_selectedId=null;BindMessagePage(null);};MessagePageButtons.Children.Add(button);

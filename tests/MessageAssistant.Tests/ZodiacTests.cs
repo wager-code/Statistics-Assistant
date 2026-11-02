@@ -9,7 +9,7 @@ internal static class ZodiacTests
   void C(bool value,string why="zodiac assertion")=>check(value,why);
   test("Confirmed prefixes distinguish plain numbers from special numbers",()=>{
    foreach(var (raw,market,play) in new[]{("门,05.17.29.41各三十","澳门","平码"),("门特05.17.29.41各三十","澳门","特码"),("新澳,05.17.29.41各三十","新澳门","平码"),("新澳特05.17.29.41各三十","新澳门","特码")}){var r=MessageClassification.Parse(raw,config);C(r.IsRecognized&&MessageClassification.Market(r)==market&&MessageClassification.Play(r)==play&&r.Items.Sum(x=>x.Amount)==120,raw);}
-   C(MessageClassification.Play(MessageClassification.Parse("澳门01各10",config))=="未注明");
+   C(MessageClassification.Play(MessageClassification.Parse("澳门01各10",config))=="平码");
   });
   test("Zodiac per-number expansion uses an explicitly selected complete 49-number table",()=>{
    var result=MessageClassification.Parse("新澳特牛龙狗各数10",config);

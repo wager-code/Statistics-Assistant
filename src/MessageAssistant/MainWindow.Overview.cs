@@ -147,6 +147,7 @@ public sealed partial class MainWindow
         OverviewSourceSummary.Text = snapshot.Sources.Count == 0 ? "暂无来源记录" : string.Join(" · ", snapshot.Sources.Select(s => s.Display));
         OverviewRecentList.ItemsSource = snapshot.Recent.Take(3).ToArray();
         OverviewRecentEmpty.Visibility = snapshot.Recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        OverviewRecentEmpty.Text=snapshot.Filter.Play.Length>0||snapshot.Filter.Market.Length>0?"当前彩种／玩法筛选下没有消息，可取消相应筛选查看其他记录。":"当前时间或会话范围没有消息，可调整筛选查看。";
         OverviewTrendTable.ItemsSource = snapshot.Trend;
         DrawOverviewTrend(snapshot);
     }

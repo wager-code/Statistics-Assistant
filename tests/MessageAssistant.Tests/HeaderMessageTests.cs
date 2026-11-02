@@ -35,7 +35,7 @@ internal static class HeaderMessageTests
   });
   test("Header context does not cross messages or silently govern an ordinary first clause",()=>{
    var first=MessageClassification.Parse("新澳特，01各10，02各20",configuration);var next=MessageClassification.Parse("03各30",configuration);
-   C(first.SourceLabel=="新澳门|特码"&&next.SourceLabel=="澳门|未注明");
+   C(first.SourceLabel=="新澳门|特码"&&next.SourceLabel=="澳门|平码");
    C(!MessageClassification.Parse("新澳特码01各10；02各20",configuration).IsRecognized);
    C(!MessageClassification.Parse("新澳特码01各10，02各20",configuration).IsRecognized);
    C(MessageClassification.Parse("澳门特码，01各10",configuration).Category=="号码与单项金额");

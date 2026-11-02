@@ -23,21 +23,21 @@ public sealed partial class MainWindow
     {
         // Native DIPs: resizing the window must never magnify the whole interface.
         ShellLayout.ColumnDefinitions[0].Width=new GridLength(200);
-        MainWorkspace.Margin=IsMessagePage?new Thickness(24,20,20,30):new Thickness(16);
-        PageTitle.FontSize=IsMessagePage?32:28;
-        CompactReceptionText.FontSize=IsMessagePage?20:13;
-        CompactReceptionButton.Margin=new Thickness(0,IsMessagePage?6:0,0,0);
-        ShellHeader.Margin=new Thickness(0,0,0,IsMessagePage?14:8);
+        MainWorkspace.Margin=new Thickness(16);
+        PageTitle.FontSize=26;
+        CompactReceptionText.FontSize=13;
+        CompactReceptionButton.Margin=new Thickness(0);
+        ShellHeader.Margin=new Thickness(0,0,0,12);
         DetailFooterScroll.MaxHeight=Math.Max(150,Root.ActualHeight*0.42);
         bool shortWindow=Root.ActualHeight<850;
         DetailCard.Padding=shortWindow?new Thickness(16):new Thickness(22,16,22,22);
-        DetailCardGrid.RowSpacing=shortWindow?12:24;
-        DetailContentStack.Spacing=shortWindow?12:20;
-        DetailComparison.RowSpacing=shortWindow?12:20;
-        StructuredPane.Spacing=shortWindow?14:22;
-        bool wrapFilters=Root.ActualWidth<1180;
-        MessageToolbar.RowSpacing=wrapFilters?12:0;
-        string[] widths=wrapFilters?["*","*","*","186","0","0"]:["2*","*","*","*","0.45*","186"];
+        DetailCardGrid.RowSpacing=12;
+        DetailContentStack.Spacing=12;
+        DetailComparison.RowSpacing=12;
+        StructuredPane.Spacing=12;
+        bool wrapFilters=Root.ActualWidth<1140;
+        MessageToolbar.RowSpacing=wrapFilters?10:0;
+        string[] widths=wrapFilters?["*","*","*","128","0","0"]:["1.7*","*","1.25*","1.15*","0","128"];
         for(int i=0;i<widths.Length;i++)MessageToolbar.ColumnDefinitions[i].Width=widths[i].EndsWith('*')?new GridLength(widths[i]=="*"?1:double.Parse(widths[i][..^1],System.Globalization.CultureInfo.InvariantCulture),GridUnitType.Star):new GridLength(double.Parse(widths[i],System.Globalization.CultureInfo.InvariantCulture));
         Grid.SetColumnSpan(MessageSearchContainer,wrapFilters?3:1);
         Grid.SetColumn(MessageExportButton,wrapFilters?3:5);
@@ -49,8 +49,8 @@ public sealed partial class MainWindow
         Grid.SetColumn(PreviewCard, compact ? 0 : 1);
         Grid.SetColumnSpan(PreviewCard, compact ? 2 : 1);
         Grid.SetRow(PreviewCard, compact ? 1 : 0);
-        ReviewLayout.ColumnDefinitions[0].Width=new GridLength(1.88,GridUnitType.Star);
-        ReviewLayout.ColumnDefinitions[1].Width=new GridLength(1,GridUnitType.Star);
+        ReviewLayout.ColumnDefinitions[0].Width=new GridLength(1,GridUnitType.Star);
+        ReviewLayout.ColumnDefinitions[1].Width=new GridLength(Math.Clamp((Root.ActualWidth-232)*0.32,280,380));
         bool stacked = true;
         Grid.SetColumnSpan(OriginalPane, stacked ? 2 : 1);
         Grid.SetColumn(StructuredPane, stacked ? 0 : 1);

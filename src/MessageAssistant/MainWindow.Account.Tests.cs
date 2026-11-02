@@ -14,8 +14,12 @@ public sealed partial class MainWindow
         RenderAccountChoices(picker);ShowAccountChoices();Root.UpdateLayout();
         if(_page!="accounts"||Navigation.SelectedItem is not Microsoft.UI.Xaml.Controls.ListBoxItem{Tag:"accounts"}||WeChatAccountsPage.Visibility!=Microsoft.UI.Xaml.Visibility.Visible||WeChatAccountsList.Items.Count!=2||picker.Selected!=null)throw new InvalidOperationException("Account picker page or ambiguous selection failed.");
         await CaptureRootAsync(directory,"wechat-client-selection.png");
-        ConnectWeChatClick(new Microsoft.UI.Xaml.Controls.Button{Tag=picker.Clients[1].Process},new());
-        if(!pickerClicked||picker.Selected!=picker.Clients[1].Process||!WeChatSelectionSummary.Text.Contains("202")||WeChatSelectionSummary.Text.Contains("已确认"))throw new InvalidOperationException("Connect action did not select the exact process or claimed unverified login.");
+        var choiceContainer=WeChatAccountsList.ContainerFromIndex(1) as Microsoft.UI.Xaml.DependencyObject??throw new InvalidOperationException("Second client card was not realized");
+        var connect=VisualChild<Microsoft.UI.Xaml.Controls.Button>(choiceContainer)??throw new InvalidOperationException("Client selection button missing");
+        if(!connect.IsEnabled||connect.Tag is not WeChatProcess target||target!=picker.Clients[1].Process)throw new InvalidOperationException("Client card binding lost exact process identity");
+        var choicePeer=new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(connect);
+        ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)choicePeer.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Invoke)).Invoke();await Task.Delay(100);
+        if(!pickerClicked||picker.Selected!=picker.Clients[1].Process||!WeChatSelectionSummary.Text.Contains("微信窗口 2")||!WeChatTechnicalInfo.Text.Contains("202")||WeChatSelectionSummary.Text.Contains("已确认")||WeChatTechnicalExpander.IsExpanded)throw new InvalidOperationException("Connect action did not select the exact process or claimed unverified login.");
         SelectPage("overview");
         Service.Submit("Synthetic legacy record","Legacy",MessageOrigin.Synthetic);
         var legacyHash=System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Store.DatabasePath));

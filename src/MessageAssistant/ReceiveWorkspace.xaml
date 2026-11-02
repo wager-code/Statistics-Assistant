@@ -7,13 +7,13 @@
   <InfoBar x:Name="SourceNotice" IsOpen="True" IsClosable="False" Severity="Warning" Title="接收完整性尚待验证" Message="本页区分原生合成实验与本人授权的测试群正文实验。观察记录暂存于内存，关闭后清空，未计入金额总览。"/>
   <local:IdentityValidationWorkspace x:Name="IdentityPanel"/>
   <Border Style="{StaticResource ReceiveCard}"><StackPanel Spacing="13">
-   <TextBlock Text="接收能力验证" FontSize="20" FontWeight="SemiBold"/>
+   <TextBlock Text="接收能力验证" FontSize="{StaticResource UiSectionFontSize}" FontWeight="SemiBold"/>
    <TextBlock x:Name="SourceStatus" Text="先检查微信版本，或运行原生合成实验查看完整处理流程。" TextWrapping="Wrap"/>
    <StackPanel Orientation="Horizontal" Spacing="10"><Button x:Name="InspectButton" Content="检查微信版本" Click="InspectClick" MinHeight="44"/><Button x:Name="DemoButton" Content="运行原生合成实验" Click="DemoClick" MinHeight="44"/><Button Content="清空暂存" Click="ClearClick" MinHeight="44"/><ProgressRing x:Name="BusyRing" Width="24" Height="24" IsActive="False" Visibility="Collapsed"/></StackPanel>
    <TextBlock x:Name="ReceiveStatus" Text="上方为新版正文与身份验收；下方为原生合成自检。" Foreground="#5D7365" TextWrapping="Wrap"/>
   </StackPanel></Border>
   <Border Style="{StaticResource ReceiveCard}" Visibility="Collapsed"><StackPanel Spacing="12">
-   <TextBlock Text="旧版测试群正文 · 限时实验" FontSize="20" FontWeight="SemiBold"/>
+   <TextBlock Text="旧版测试群正文 · 限时实验" FontSize="{StaticResource UiSectionFontSize}" FontWeight="SemiBold"/>
    <TextBlock Text="已观察到测试批次的3条群路由记录，正文尚待验证。只绑定该候选群ID，观察90秒；不保存到数据库，不计入金额。每轮结束后需重启微信再试。" TextWrapping="Wrap" Foreground="#5D7365"/>
    <TextBox Header="本轮候选测试群ID" Text="10000000000@chatroom" IsReadOnly="True"/>
    <CheckBox x:Name="LiveConsent" Content="我确认该ID对应我的测试群，授权本轮读取其文字并在这里人工核对。" Unchecked="LiveConsentUnchecked"/>
@@ -21,12 +21,12 @@
    <TextBlock x:Name="LiveStatus" Text="等待本人确认；不会自动开始读取。暂停期间不补采。" TextWrapping="Wrap"/>
   </StackPanel></Border>
   <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-   <Border Style="{StaticResource ReceiveCard}"><StackPanel Spacing="4"><TextBlock Text="暂存观察" Foreground="#5D7365"/><TextBlock x:Name="TotalCount" Text="0" FontSize="28" FontWeight="SemiBold"/></StackPanel></Border>
-   <Border Grid.Column="1" Style="{StaticResource ReceiveCard}"><StackPanel Spacing="4"><TextBlock Text="已识别" Foreground="#5D7365"/><TextBlock x:Name="KnownCount" Text="0" FontSize="28" Foreground="#178462" FontWeight="SemiBold"/></StackPanel></Border>
-   <Border Grid.Column="2" Style="{StaticResource ReceiveCard}"><StackPanel Spacing="4"><TextBlock Text="未归类" Foreground="#5D7365"/><TextBlock x:Name="UnknownCount" Text="0" FontSize="28" Foreground="#A46B20" FontWeight="SemiBold"/></StackPanel></Border>
+   <Border Style="{StaticResource ReceiveCard}"><StackPanel Spacing="4"><TextBlock Text="暂存观察" Foreground="#5D7365"/><TextBlock x:Name="TotalCount" Text="0" FontSize="24" FontWeight="SemiBold"/></StackPanel></Border>
+   <Border Grid.Column="1" Style="{StaticResource ReceiveCard}"><StackPanel Spacing="4"><TextBlock Text="已识别" Foreground="#5D7365"/><TextBlock x:Name="KnownCount" Text="0" FontSize="24" Foreground="#178462" FontWeight="SemiBold"/></StackPanel></Border>
+   <Border Grid.Column="2" Style="{StaticResource ReceiveCard}"><StackPanel Spacing="4"><TextBlock Text="未归类" Foreground="#5D7365"/><TextBlock x:Name="UnknownCount" Text="0" FontSize="24" Foreground="#A46B20" FontWeight="SemiBold"/></StackPanel></Border>
   </Grid>
   <InfoBar x:Name="GapNotice" IsOpen="False" IsClosable="False" Severity="Warning" Title="观察序号存在缺口"/>
-  <Border Style="{StaticResource ReceiveCard}"><StackPanel Spacing="10"><TextBlock Text="人工抽查" FontSize="20" FontWeight="SemiBold"/>
+  <Border Style="{StaticResource ReceiveCard}"><StackPanel Spacing="10"><TextBlock Text="人工抽查" FontSize="{StaticResource UiSectionFontSize}" FontWeight="SemiBold"/>
    <Pivot x:Name="ReceiptTabs"><PivotItem Header="已识别"><ListView x:Name="KnownList" ItemTemplate="{StaticResource ReceiptTemplate}" SelectionChanged="ReceiptSelected" MaxHeight="300" AutomationProperties.Name="已识别接收观察"/></PivotItem><PivotItem Header="未归类"><ListView x:Name="UnknownList" ItemTemplate="{StaticResource ReceiptTemplate}" SelectionChanged="ReceiptSelected" MaxHeight="300" AutomationProperties.Name="未归类接收观察"/></PivotItem></Pivot>
    <TextBlock Text="原始内容" FontWeight="SemiBold"/><TextBox x:Name="OriginalText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="180" AutomationProperties.Name="选中观察的完整原文"/>
    <TextBlock x:Name="SelectedFields" Text="选择一条观察，核对原文和识别字段。" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
@@ -34,6 +34,6 @@
    <Grid ColumnSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><TextBox x:Name="CategoryInput" Header="纠正类别"/><TextBox Grid.Column="1" x:Name="NumbersInput" Header="号码（1–49）"/><TextBox Grid.Column="2" x:Name="AmountInput" Header="单项金额"/></Grid>
    <StackPanel Orientation="Horizontal" Spacing="10"><Button Content="确认正确" Tag="confirm" Click="ReviewClick" MinHeight="44"/><Button Content="保存纠正" Tag="correct" Click="ReviewClick" MinHeight="44"/><Button Content="退回未归类" Tag="return" Click="ReviewClick" MinHeight="44"/></StackPanel>
   </StackPanel></Border>
-  <Border Style="{StaticResource ReceiveCard}"><StackPanel Spacing="12"><TextBlock Text="真实收取对照清单" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="接收版本验证通过后，用另一设备分三轮向测试群发送编号消息：普通状态、免打扰、主窗口切到其他聊天，各20条。清单不会自动发送。" TextWrapping="Wrap" Foreground="#5D7365"/><Button Content="生成并复制60条测试清单" Click="ChecklistClick" HorizontalAlignment="Left" MinHeight="44"/><TextBlock x:Name="AcceptanceStatus" Text="真实对照尚未开始；合成实验不会计为真实通过。" TextWrapping="Wrap" Foreground="#5D7365"/></StackPanel></Border>
+  <Border Style="{StaticResource ReceiveCard}"><StackPanel Spacing="12"><TextBlock Text="真实收取对照清单" FontSize="{StaticResource UiSectionFontSize}" FontWeight="SemiBold"/><TextBlock Text="接收版本验证通过后，用另一设备分三轮向测试群发送编号消息：普通状态、免打扰、主窗口切到其他聊天，各20条。清单不会自动发送。" TextWrapping="Wrap" Foreground="#5D7365"/><Button Content="生成并复制60条测试清单" Click="ChecklistClick" HorizontalAlignment="Left" MinHeight="44"/><TextBlock x:Name="AcceptanceStatus" Text="真实对照尚未开始；合成实验不会计为真实通过。" TextWrapping="Wrap" Foreground="#5D7365"/></StackPanel></Border>
  </StackPanel></ScrollViewer>
 </UserControl>

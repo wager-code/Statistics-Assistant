@@ -4,7 +4,7 @@
  </UserControl.Resources>
  <ScrollViewer x:Name="AuditScroll" VerticalScrollBarVisibility="Auto"><StackPanel Spacing="16">
   <Border Background="White" CornerRadius="16" BorderBrush="#E4EBE6" BorderThickness="1" Padding="20"><StackPanel Spacing="12">
-   <TextBlock Text="消息核对与来源追溯" FontSize="20" FontWeight="SemiBold"/>
+   <TextBlock Text="消息核对与来源追溯" FontSize="{StaticResource UiSectionFontSize}" FontWeight="SemiBold"/>
    <TextBlock Text="识别成功与人工复核分开。排除报告保留原文；恢复纳入不会自动变为已复核。发送者前缀只作未核验线索。" Foreground="#52665B" TextWrapping="Wrap"/>
    <TextBlock x:Name="ScopeCaption" TextWrapping="Wrap" FontSize="12" Foreground="#52665B"/>
    <TextBlock x:Name="ScopeCounts" Text="等待范围快照" FontSize="16" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/>

@@ -7,7 +7,7 @@
    </Grid.ColumnDefinitions>
    <Border Background="White" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="6" Padding="18">
     <StackPanel Spacing="16">
-     <TextBlock Text="提醒设置" FontSize="20" FontWeight="SemiBold" />
+     <TextBlock Text="提醒设置" FontSize="{StaticResource UiSectionFontSize}" FontWeight="SemiBold" />
      <ToggleSwitch x:Name="EnabledOption" Header="桌面提醒" OnContent="" OffContent="" />
      <TextBlock Text="仅提醒新接收且命中规则的消息。" FontSize="13" Foreground="#667085" TextWrapping="Wrap" />
      <ToggleSwitch x:Name="QuietOption" Header="静音时段" OnContent="" OffContent="" />
@@ -27,7 +27,7 @@
      <Button x:Name="TestButton" Content="发送测试提醒" Click="TestClick" HorizontalAlignment="Left" Foreground="#00865D" BorderBrush="#00865D" Background="White" />
      <Border BorderBrush="#E1E6EB" BorderThickness="0,1,0,0" Padding="0,16,0,0">
       <StackPanel Spacing="12">
-       <TextBlock Text="启动设置" FontSize="20" FontWeight="SemiBold" />
+       <TextBlock Text="启动设置" FontSize="{StaticResource UiSectionFontSize}" FontWeight="SemiBold" />
        <ToggleSwitch x:Name="StartupOption" Header="登录Windows后启动" OnContent="" OffContent="" />
        <Button x:Name="SaveStartupButton" Content="保存设置" Click="SaveAllSettingsClick" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left" />
        <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="#667085" FontSize="12" />
@@ -38,7 +38,7 @@
    </Border>
    <Border Grid.Column="1" Background="White" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="6" Padding="18">
     <StackPanel Spacing="16">
-     <TextBlock Text="最近提醒" FontSize="20" FontWeight="SemiBold" />
+     <TextBlock Text="最近提醒" FontSize="{StaticResource UiSectionFontSize}" FontWeight="SemiBold" />
      <ListView x:Name="History" MaxHeight="420" AutomationProperties.Name="提醒记录">
       <ListView.Header>
        <Grid Background="#F1F4F6" Padding="8">
