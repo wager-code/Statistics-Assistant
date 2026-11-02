@@ -38,6 +38,13 @@ public static class NumberAmountParser
         catch (RegexMatchTimeoutException) { return Recognition.Unknown("格式匹配超时，原文保留到未归类，请拆分或人工复核。"); }
         catch (ArgumentException) { return Recognition.Unknown("文本包含无法规范化的字符，原文保留到未归类。"); }
     }
+    // Segment readers must not recursively accept several clauses as one amount.
+    internal static Recognition ParseAtomic(string raw)
+    {
+        try{return ParseCore(raw);}
+        catch(RegexMatchTimeoutException){return Recognition.Unknown("片段匹配超时，请人工核对。");}
+        catch(ArgumentException){return Recognition.Unknown("片段包含无法规范化的字符，请人工核对。");}
+    }
     private static Recognition ParseCore(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return Recognition.Unknown("请输入一条消息。");

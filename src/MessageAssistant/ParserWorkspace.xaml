@@ -132,6 +132,7 @@
        <TextBlock Text="号码范围：01–49" />
        <TextBlock Text="未写彩种：默认澳门" />
        <TextBlock Text="不按群或上一条消息推断彩种。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />
+       <TextBlock Text="同条独立标题支持多段：澳门特码，牛各数10，01各20。任一段不明确则整条待处理；重复号码需确认后累计。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" Spacing="10">
        <Button Content="保存规则" Click="SaveClick" Style="{StaticResource AccentButtonStyle}" />

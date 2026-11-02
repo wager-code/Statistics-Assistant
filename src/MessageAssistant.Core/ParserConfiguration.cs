@@ -34,7 +34,7 @@ public static class MessageClassification
   if(string.IsNullOrWhiteSpace(raw)||raw.Length>NumberAmountParser.MaxInputLength)return NumberAmountParser.Parse(raw);
   var parts=raw.Replace("\r\n","\n").Split(['\n',';','；'],StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
   if(parts.Length>100)return Recognition.Unknown("消息段落过多，请人工核对。");
-  Recognition Part(string part)
+  Recognition Part(string part,bool atomic=false)
   {
    string body=part.Trim(),market="",play="未注明";
    foreach(var alias in config.NewMacauAliases.Select(x=>(Alias:x,Market:"新澳门")).Concat(config.MacauAliases.Select(x=>(Alias:x,Market:"澳门"))).OrderByDescending(x=>x.Alias.Length))
@@ -46,18 +46,20 @@ public static class MessageClassification
    }
    foreach(string label in new[]{"特码","平码","正码","平特","特"})if(body.StartsWith(label,StringComparison.Ordinal)){play=label=="特"?"特码":label=="正码"?"平码":label;body=body[label.Length..].TrimStart(' ',',','，',':','：');break;}
    if(!config.Mi&&body.Contains('米')||!config.Tails&&body.Contains('尾')||!config.Slash&&body.Contains('/')||!config.Buy&&body.Contains('买')||!config.Each&&body.Contains('各')&&!body.Contains('尾'))return Recognition.Unknown("当前识别格式或单位已关闭，原文保留。");
-   var legacy=NumberAmountParser.Parse(part);
+   var legacy=atomic?NumberAmountParser.ParseAtomic(part):NumberAmountParser.Parse(part);
    if(market.Length==0&&legacy.IsRecognized)return legacy with{SourceLabel="澳门|"+Play(legacy)};
-   var result=ZodiacNumberExpansion.ContainsAnimal(body)?ZodiacNumberExpansion.Parse(body,config.ZodiacTableVersion):NumberAmountParser.Parse(body);
+   var result=ZodiacNumberExpansion.ContainsAnimal(body)?ZodiacNumberExpansion.Parse(body,config.ZodiacTableVersion):atomic?NumberAmountParser.ParseAtomic(body):NumberAmountParser.Parse(body);
    if(!result.IsRecognized)return Recognition.Unknown(result.Evidence) with{SourceLabel=market.Length>0?market+"|"+play:null};
    if(result.Items.All(x=>x.Kind==TargetKind.TailGroup))play="尾组";
    result=result with{SourceLabel=(market.Length>0?market:"澳门")+"|"+play};
    return result;
   }
+  if(HeaderMessageParser.TryHeader(raw,config,out var header,out var content,out var label))
+   return HeaderMessageParser.Parse(content,label,fragment=>Part(header+" "+fragment,true));
   var single=Part(raw);if(parts.Length<2)return single;
   // Classify complete segments before accepting a whole-message parse, so a
   // leading market cannot silently carry over to a later unmarked segment.
-  var results=parts.Select(Part).ToList();
+  var results=parts.Select(part=>Part(part)).ToList();
   if(results.Any(x=>!x.IsRecognized))return single.IsRecognized?single:Recognition.Unknown("有片段未完整识别，整条保留且不累计任何片段。");
   if(results.Count==1)return results[0];
   if(results.Count==0)return Recognition.Unknown("没有可识别的文字。");

@@ -377,6 +377,7 @@ Test("Compact group preview hides technical prefixes while original remains inta
 Console.WriteLine($"Manual-input prototype tests: {passed} passed, {failed} failed. Synthetic fixtures only; no Windows notifications.");
 OverviewTests.Run(Test, Check, Throws, Fresh);
 ZodiacTests.Run(Test, Check, Fresh);
+HeaderMessageTests.Run(Test, Check, Fresh);
 ParserComparisonTests.Run(Test, Check, Throws, Fresh);
 ReconciliationTests.Run(Test, Check, Throws, Fresh);
 NumberBoardTests.Run(Test, Check, Throws, Fresh);
