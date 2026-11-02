@@ -459,6 +459,7 @@
        </Grid>
        <StackPanel Orientation="Horizontal">
         <ToggleButton x:Name="PlaySpecial" Content="特码" Tag="特码" Click="PlayClick" Style="{StaticResource ReferenceSegment}" MinHeight="28" Padding="16,3" MinWidth="86" />
+        <ToggleButton x:Name="PlayPlain" Content="平码" Tag="平码" Click="PlayClick" Style="{StaticResource ReferenceSegment}" MinHeight="28" Padding="16,3" MinWidth="86" />
         <ToggleButton x:Name="PlayFlat" Content="平特" Tag="平特" Click="PlayClick" Style="{StaticResource ReferenceSegment}" MinHeight="28" Padding="16,3" MinWidth="86" />
         <ToggleButton x:Name="PlayTail" Content="尾组" Tag="尾组" Click="PlayClick" Style="{StaticResource ReferenceSegment}" MinHeight="28" Padding="16,3" MinWidth="86" />
        </StackPanel>
@@ -529,6 +530,8 @@
           <MenuFlyout>
            <MenuFlyoutItem Text="全部彩种及玩法" Click="ClearClassificationClick" />
            <MenuFlyoutItem Text="保存金额 CSV" Click="BoardExportClick" />
+           <MenuFlyoutItem Text="保存当前范围对账快照" Click="SaveReconciliationClick" />
+           <MenuFlyoutItem Text="本地对账快照" Click="OpenReconciliationsClick" />
            <MenuFlyoutItem Text="消息趋势与分类" Click="OpenAnalysisClick" />
           </MenuFlyout>
          </DropDownButton.Flyout>
@@ -605,6 +608,8 @@
              <MenuFlyout>
               <MenuFlyoutItem Text="保存金额 CSV" Click="BoardExportClick" />
               <MenuFlyoutItem Text="复制金额累计" Click="BoardCopyClick" />
+              <MenuFlyoutItem Text="保存当前范围对账快照" Click="SaveReconciliationClick" />
+              <MenuFlyoutItem Text="本地对账快照" Click="OpenReconciliationsClick" />
              </MenuFlyout>
             </DropDownButton.Flyout>
            </DropDownButton>

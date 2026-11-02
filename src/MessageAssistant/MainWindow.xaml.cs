@@ -374,9 +374,9 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var answer = await new ContentDialog { XamlRoot = Root.XamlRoot, Title = "清空全部消息和人工经验？", Content = "这将删除所有消息、复核历史及同文经验，保留关键词规则。无法撤销；需要保留时请先备份。", PrimaryButtonText = "确认清空", CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close }.ShowAsync();
+            var answer = await new ContentDialog { XamlRoot = Root.XamlRoot, Title = "清空全部消息和人工经验？", Content = "这将删除所有消息、复核历史、同文经验和本地对账快照，保留关键词规则。无法撤销；需要保留时请先备份。", PrimaryButtonText = "确认清空", CloseButtonText = "取消", DefaultButton = ContentDialogButton.Close }.ShowAsync();
             if (answer != ContentDialogResult.Primary) return;
-            Run(() => { Store.ClearMessages(); _lastSavedId = null; _selectedId = null; UpdateCounts(); ClearInspector(); if (IsMessagePage) RefreshMessages(); if (_page == "overview") _ = RefreshOverviewAsync(); Show("全部消息、复核历史和人工经验已清空；关键词规则保留。"); });
+            Run(() => { Store.ClearMessages(); _lastSavedId = null; _selectedId = null; UpdateCounts(); ClearInspector(); if (IsMessagePage) RefreshMessages(); if (_page == "overview") _ = RefreshOverviewAsync(); Show("全部消息、复核历史、人工经验和对账快照已清空；关键词规则保留。"); });
         }
         catch (Exception ex) { Show("清空失败：0x" + ex.HResult.ToString("X8"), true); }
     }

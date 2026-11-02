@@ -123,6 +123,11 @@
        <CheckBox x:Name="SlashEnabled" Content="斜杠格式　　　　例如：49/20" IsChecked="True" />
        <CheckBox x:Name="BuyEnabled" Content="购买表达　　　　例如：19号买5元" IsChecked="True" />
        <CheckBox x:Name="TailEnabled" Content="尾数组　　　　　例如：1-2尾各500" IsChecked="True" />
+       <ComboBox x:Name="ZodiacTableBox" Header="生肖按号码展开使用的表" SelectedIndex="0" HorizontalAlignment="Stretch">
+        <ComboBoxItem Content="未选择：生肖表达式保留待处理" />
+        <ComboBoxItem Content="2026马年表（手动确认适用于该批消息）" />
+       </ComboBox>
+       <TextBlock Text="仅展开“各数X / 各X一个数”。不自动推定历史年份，不把整生肖金额复制到每个号码；保存后只影响新识别。" TextWrapping="Wrap" Foreground="#667085" FontSize="12" />
        <TextBlock Text="识别边界" FontSize="18" FontWeight="SemiBold" />
        <TextBlock Text="号码范围：01–49" />
        <TextBlock Text="未写彩种：默认澳门" />

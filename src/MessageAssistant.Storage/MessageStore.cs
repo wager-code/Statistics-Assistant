@@ -235,6 +235,7 @@ public sealed partial class MessageStore : IGroupDirectoryData
     public void ClearMessages()
     {
         using var connection = Open(); using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM Messages; VACUUM;"; command.ExecuteNonQuery();
+        using(var transaction=connection.BeginTransaction()){command.Transaction=transaction;command.CommandText="DELETE FROM Messages; DELETE FROM Settings WHERE Key LIKE 'reconciliation.v1.%';";command.ExecuteNonQuery();transaction.Commit();}
+        command.Transaction=null;command.CommandText="VACUUM;";command.ExecuteNonQuery();
     }
 }

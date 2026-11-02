@@ -8,8 +8,8 @@ public sealed partial class ParserWorkspace:UserControl
  private MessageStore? store;private string[] macau=[],newMacau=[];
  public ParserWorkspace(){InitializeComponent();}
  public void Configure(MessageStore source){if(store==source)return;store=source;Reload();}
- internal void Reload(){if(store is null)return;var p=store.ParsingConfiguration();macau=p.MacauAliases.ToArray();newMacau=p.NewMacauAliases.ToArray();EachEnabled.IsChecked=p.Each;SlashEnabled.IsChecked=p.Slash;BuyEnabled.IsChecked=p.Buy;TailEnabled.IsChecked=p.Tails;MiEnabled.IsChecked=p.Mi;RenderAliases();Status.Text="";}
- private ParserConfiguration Draft()=>new(macau.ToArray(),newMacau.ToArray(),EachEnabled.IsChecked==true,SlashEnabled.IsChecked==true,BuyEnabled.IsChecked==true,TailEnabled.IsChecked==true,MiEnabled.IsChecked==true);
+ internal void Reload(){if(store is null)return;var p=store.ParsingConfiguration();macau=p.MacauAliases.ToArray();newMacau=p.NewMacauAliases.ToArray();EachEnabled.IsChecked=p.Each;SlashEnabled.IsChecked=p.Slash;BuyEnabled.IsChecked=p.Buy;TailEnabled.IsChecked=p.Tails;MiEnabled.IsChecked=p.Mi;ZodiacTableBox.SelectedIndex=p.ZodiacTableVersion=="2026-horse"?1:0;RenderAliases();Status.Text="";}
+ private ParserConfiguration Draft()=>new(macau.ToArray(),newMacau.ToArray(),EachEnabled.IsChecked==true,SlashEnabled.IsChecked==true,BuyEnabled.IsChecked==true,TailEnabled.IsChecked==true,MiEnabled.IsChecked==true){ZodiacTableVersion=ZodiacTableBox.SelectedIndex==1?"2026-horse":null};
  private void RenderAliases(){NewAliasesText.Text=string.Join("、",newMacau);MacauAliasesText.Text=string.Join("、",macau);NewAliasChips.ItemsSource=newMacau;MacauAliasChips.ItemsSource=macau;}
  private void TabClick(object sender,RoutedEventArgs e){int index=int.Parse((string)((FrameworkElement)sender).Tag);AliasTab.IsChecked=index==0;UnitTab.IsChecked=index==1;FormatTab.IsChecked=index==2;AliasPanel.Visibility=index==0?Visibility.Visible:Visibility.Collapsed;UnitPanel.Visibility=index==1?Visibility.Visible:Visibility.Collapsed;FormatPanel.Visibility=index==2?Visibility.Visible:Visibility.Collapsed;}
  private async Task EditAliases(string market,bool append=false)
@@ -35,6 +35,7 @@ public sealed partial class ParserWorkspace:UserControl
  {
   if(store is null)throw new InvalidOperationException("Synthetic store required");var count=store.Stats().Total;TestText.Text="新澳特码07.19各20米";TestClick(this,new());if(!TestResult.Text.Contains("40元")||store.Stats().Total!=count)throw new InvalidOperationException("Parser preview wrote data or failed");
   TestText.Text="07.19各20米";TestClick(this,new());if(!TestResult.Text.Contains("彩种　澳门")||!TestResult.Text.Contains("40元")||store.Stats().Total!=count)throw new InvalidOperationException("Unmarked preview must default to Macau without writing messages");
-  SlashEnabled.IsChecked=false;SaveClick(this,new());if(store.ParsingConfiguration().Slash)throw new InvalidOperationException("Parser configuration did not persist");Reload();SlashEnabled.IsChecked=true;SaveClick(this,new());return new{LocalSettings=true,DefaultMarketMacau=true,PreviewNeverWritesMessages=true,RealWeChatRead=false};
+  ZodiacTableBox.SelectedIndex=1;TestText.Text="新澳特牛龙狗各数10";TestClick(this,new());if(!TestResult.Text.Contains("120元")||!TestResult.Text.Contains("特码")||store.Stats().Total!=count)throw new InvalidOperationException("Zodiac per-number preview failed or wrote messages");SaveClick(this,new());Reload();if(ZodiacTableBox.SelectedIndex!=1)throw new InvalidOperationException("Selected table did not persist");ZodiacTableBox.SelectedIndex=0;
+  SlashEnabled.IsChecked=false;SaveClick(this,new());if(store.ParsingConfiguration().Slash)throw new InvalidOperationException("Parser configuration did not persist");Reload();SlashEnabled.IsChecked=true;SaveClick(this,new());return new{LocalSettings=true,DefaultMarketMacau=true,ZodiacTableSelection=true,PreviewNeverWritesMessages=true,RealWeChatRead=false};
  }
 }

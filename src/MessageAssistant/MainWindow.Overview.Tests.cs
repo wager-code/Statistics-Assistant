@@ -119,7 +119,8 @@ public sealed partial class MainWindow
         report["AggregateAmountCalculated"] = true; report["Reference160Yuan"] = true;
         SelectPage("alerts");report["AlertSettingsWorkflow"]=JsonSerializer.SerializeToNode(AlertPage.RunSmoke(),AssistantJson.Options);report["StartupSettingsWorkflow"]=JsonSerializer.SerializeToNode(await AlertPage.RunStartupSmokeAsync(),AssistantJson.Options);SelectPage("overview");
         report["NumberGrid49Cells"] = true; report["QuickEntryDedupCorrectionUndoDelete"] = true;
-        report["FourPrimaryNavigationEntries"] = true;report["AmountWorkbookSnapshot"] = true;
+        report["FivePrimaryNavigationEntries"] = true;report["AmountWorkbookSnapshot"] = true;
+        report["ReconciliationWorkflow"]=JsonSerializer.SerializeToNode(await RunReconciliationSmokeAsync(Path.GetDirectoryName(Store.DatabasePath)!),AssistantJson.Options);
         report["AmountCsvSnapshot"] = true; report["ClipboardAndNativeDialogsManuallyTested"] = false;
         return report;
     }

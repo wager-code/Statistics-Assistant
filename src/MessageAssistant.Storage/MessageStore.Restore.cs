@@ -60,6 +60,8 @@ public sealed partial class MessageStore
         AccountKey? account=owner is null?null:AccountKey.Parse(owner);
         if(account!=expectedAccount)throw new InvalidDataException("备份属于其他账号或归属未确认，不能恢复到当前账号工作区。");
         query.CommandText="SELECT Value FROM Settings WHERE Key='parsingConfiguration.v1';";if(query.ExecuteScalar() is string parsing)Read<ParserConfiguration>(parsing).Validate();
+        query.CommandText="SELECT Key,Value FROM Settings WHERE Key LIKE 'reconciliation.v1.%';";
+        using(var reader=query.ExecuteReader())while(reader.Read()){var snapshot=Read<ReconciliationSnapshot>(reader.GetString(1));snapshot.Validate(expectedAccount?.Value??"unassigned");if(reader.GetString(0)!=ReconciliationPrefix+snapshot.Id)throw new InvalidDataException("备份快照索引不一致。");}
         if(hasAlerts){query.CommandText="SELECT A.Id,A.MessageId,A.Delivery,A.Payload,M.Id,A.At FROM Alerts A LEFT JOIN Messages M ON M.Id=A.MessageId;";using var reader=query.ExecuteReader();while(reader.Read()){var alert=Read<AlertRecord>(reader.GetString(3));if(reader.IsDBNull(4)||alert.Id!=reader.GetString(0)||alert.MessageId!=reader.GetString(1)||alert.Delivery.ToString()!=reader.GetString(2)||alert.At.ToUniversalTime().ToString("O")!=reader.GetString(5)||!Enum.IsDefined(alert.Delivery)||alert.RuleNames is null||alert.RuleNames.Length is <1 or >30||alert.RuleNames.Any(x=>string.IsNullOrWhiteSpace(x)||x.Length>100)||alert.ErrorCode?.Length>80)throw new InvalidDataException("备份含无效提醒记录。");}}
         query.CommandText = "PRAGMA foreign_key_check;";
         using (var reader = query.ExecuteReader()) if (reader.Read()) throw new InvalidDataException("备份存在损坏的记录引用。");

@@ -31,8 +31,8 @@ public static class AmountReportExport
  private static IEnumerable<object?[]> Details(MessageRecord[] records)
  {
   int chunks=Math.Max(1,records.Select(x=>Raw(x).Length).DefaultIfEmpty(1).Max());
-  yield return new object?[]{"时间","会话名称","会话ID","来源","记录ID","来源消息ID","类型","号码或尾数组","单项金额（元）","复核状态"}.Concat(Enumerable.Range(1,chunks).Select(i=>(object?)("原文分段"+i))).Concat(new object?[]{"彩种","玩法"}).ToArray();
-  foreach(var record in records){var raw=Raw(record);foreach(var item in record.Current.Items)yield return new object?[]{At(record.CreatedAt),record.GroupName,record.NativeIdentity?.RoomId??"未提供",record.OriginLabel,record.Id,record.NativeIdentity?.ServerId??"未提供",item.Kind==TargetKind.Number?"号码":"尾组（不展开）",item.Number,item.Amount,record.ReviewLabel}.Concat(Enumerable.Range(0,chunks).Select(i=>(object?)(i<raw.Length?raw[i]:""))).Concat(new object?[]{MessageClassification.Market(record.Current),MessageClassification.Play(record.Current)}).ToArray();}
+  yield return new object?[]{"时间","会话名称","会话ID","来源","记录ID","来源消息ID","类型","号码或尾数组","单项金额（元）","复核状态"}.Concat(Enumerable.Range(1,chunks).Select(i=>(object?)("原文分段"+i))).Concat(new object?[]{"彩种","玩法","生肖表版本"}).ToArray();
+  foreach(var record in records){var raw=Raw(record);foreach(var item in record.Current.Items)yield return new object?[]{At(record.CreatedAt),record.GroupName,record.NativeIdentity?.RoomId??"未提供",record.OriginLabel,record.Id,record.NativeIdentity?.ServerId??"未提供",item.Kind==TargetKind.Number?"号码":"尾组（不展开）",item.Number,item.Amount,record.ReviewLabel}.Concat(Enumerable.Range(0,chunks).Select(i=>(object?)(i<raw.Length?raw[i]:""))).Concat(new object?[]{MessageClassification.Market(record.Current),MessageClassification.Play(record.Current),record.Current.ZodiacTableVersion??""}).ToArray();}
  }
  private static IEnumerable<object?[]> Omitted(MessageRecord[] records)
  {

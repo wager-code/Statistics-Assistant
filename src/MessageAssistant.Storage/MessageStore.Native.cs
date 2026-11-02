@@ -3,8 +3,16 @@ using MessageAssistant.Core;
 namespace MessageAssistant.Storage;
 public sealed partial class MessageStore
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string,object> NativeWriters=new(StringComparer.OrdinalIgnoreCase);
     // Keep only an opaque identity tombstone after message deletion, so a replay cannot resurrect it.
     internal NativeSubmitResult CommitNative(MessageRecord message,MonitorTarget expected)
+    {
+        // Serialize ingress writes for the same database, even when callers
+        // use different store instances. Keep permission/revision checks inside
+        // the transaction after waiting; never retry an uncertain commit.
+        lock(NativeWriters.GetOrAdd(DatabasePath,static _=>new object()))return CommitNativeTransaction(message,expected);
+    }
+    private NativeSubmitResult CommitNativeTransaction(MessageRecord message,MonitorTarget expected)
     {
         if(message.NativeIdentity is null||message.Origin!=(message.NativeIdentity.Kind==ConversationKind.Group?MessageOrigin.WeChatGroup:MessageOrigin.WeChatPrivate)||message.NativeIdentity.Kind==ConversationKind.Direct&&BoundAccount is null)throw new InvalidDataException("需要经过账号和会话身份校验的微信消息。");
         using var connection=Open();using var transaction=connection.BeginTransaction();using var command=connection.CreateCommand();command.Transaction=transaction;

@@ -4,6 +4,18 @@ using MessageAssistant.Core;
 using MessageAssistant.Storage;
 using MessageAssistant.Receiving;
 using Microsoft.Data.Sqlite;
+using System.Diagnostics;
+
+// This child only touches a parent-owned temporary fixture. Termination tests
+// SQLite recovery without crashing the real assistant or Windows/WeChat.
+if(args.Length==2&&args[0]=="--crash-transaction")
+{
+    string fixture=Path.GetFullPath(args[1]),temp=Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
+    if(!fixture.StartsWith(temp,StringComparison.OrdinalIgnoreCase)||!Path.GetFileName(fixture).StartsWith("ReleaseAcceptance-",StringComparison.Ordinal)||(File.GetAttributes(fixture)&FileAttributes.ReparsePoint)!=0||File.ReadAllText(Path.Combine(fixture,".crash-test-owner"))!="owned synthetic SQLite recovery fixture")throw new InvalidOperationException("Crash fixture ownership missing");
+    using var connection=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=Path.Combine(fixture,"crash-fixture.db"),Mode=SqliteOpenMode.ReadWrite,Pooling=false}.ToString());connection.Open();
+    using var transaction=connection.BeginTransaction();using var update=connection.CreateCommand();update.Transaction=transaction;update.CommandText="UPDATE Messages SET Body='SYNTHETIC_UNCOMMITTED';";update.ExecuteNonQuery();
+    Console.WriteLine("TX_OPEN");Console.Out.Flush();await Task.Delay(Timeout.Infinite);return;
+}
 
 int checks=0;var cases=new List<object>();
 void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);checks++;}
@@ -86,6 +98,33 @@ try
     Check(live.SubmitNative(new(scope.Session,scope.RoomId,scope.Epoch,1000,(uint)now.ToUnixTimeSeconds(),0x7bff,"普通合成消息",now),scope).Decision==NativeSubmitDecision.DeletedReplay,"deleted stable ID cannot resurrect");
     var status=new ReceptionStatus(ReceptionPhase.Faulted,"fixture",0,1060,30,now);Check(status.CanRetry&&status.Counts.Contains("1060"),"fault status allows retry and shows counters");Check(!(status with{Phase=ReceptionPhase.Receiving}).CanRetry,"active receiver not double-startable");
     cases.Add(new{Case="NativeBatchAndStress",Messages=1060,DuplicateDeliveries=30,Passed=true,SyntheticOnly=true,RealMutedOrOtherChatVerified=false});
+    var concurrentStore=new MessageStore(Path.Combine(root,"concurrent.db"));var concurrent=new MessageService(concurrentStore);
+    concurrentStore.SaveMonitor(new(ConversationKind.Group,"concurrent@chatroom","合成并发群",MonitorPreference.Enabled),null);
+    var concurrentScope=new NativeCaptureScope(Guid.NewGuid(),"concurrent@chatroom",1,(uint)now.AddSeconds(-1).ToUnixTimeSeconds());
+    var writers=Enumerable.Range(0,4).Select(_=>new MessageService(new MessageStore(concurrentStore.DatabasePath))).ToArray();
+    int concurrentAdds=0,concurrentDuplicates=0;
+    await Task.WhenAll(Enumerable.Range(0,4).Select(worker=>Task.Run(()=>{
+        for(int i=0;i<300;i++){
+            var input=new NativeMessageInput(concurrentScope.Session,concurrentScope.RoomId,concurrentScope.Epoch,(ulong)(100000+worker*300+i),(uint)now.ToUnixTimeSeconds(),0x7bff,"01/1",now);
+            if(writers[worker].SubmitNative(input,concurrentScope).Decision==NativeSubmitDecision.Added)Interlocked.Increment(ref concurrentAdds);
+            if(writers[worker].SubmitNative(input,concurrentScope).Decision==NativeSubmitDecision.Duplicate)Interlocked.Increment(ref concurrentDuplicates);
+        }
+    })));
+    Check(concurrentAdds==1200&&concurrentDuplicates==1200&&concurrentStore.Stats().Total==1200&&concurrentStore.GetOverviewWorkspace(new(null,"concurrent")).Numbers.NumberAmount==1200,"parallel commits retain exactly one stable identity and amount");
+    cases.Add(new{Case="ConcurrentSQLite",Writers=4,Messages=1200,Duplicates=1200,Passed=true});
+    var crashStore=new MessageStore(Path.Combine(root,"crash-fixture.db"));var crashService=new MessageService(crashStore);var baseline=crashService.Submit("01/10","SYNTHETIC",MessageOrigin.ManualInput).Message;
+    File.WriteAllText(Path.Combine(root,".crash-test-owner"),"owned synthetic SQLite recovery fixture");
+    string childExecutable=Environment.ProcessPath??throw new InvalidOperationException("Test host path missing");
+    var childStart=new ProcessStartInfo(childExecutable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
+    if(string.Equals(Path.GetFileNameWithoutExtension(childExecutable),"dotnet",StringComparison.OrdinalIgnoreCase))childStart.ArgumentList.Add(System.Reflection.Assembly.GetExecutingAssembly().Location);
+    childStart.ArgumentList.Add("--crash-transaction");childStart.ArgumentList.Add(root);
+    using(var child=Process.Start(childStart)??throw new InvalidOperationException("Synthetic child not started")){
+        try{using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(15));string? ready=await child.StandardOutput.ReadLineAsync(timeout.Token);Check(ready=="TX_OPEN","owned child opened transaction before termination");child.Kill();await child.WaitForExitAsync(timeout.Token);}
+        finally{if(!child.HasExited){child.Kill();child.WaitForExit(5000);}}
+    }
+    var recovered=new MessageStore(crashStore.DatabasePath);Check(recovered.Find(baseline.Id)!.RawText==baseline.RawText&&recovered.Stats().Total==1,"uncommitted process termination retains prior record");
+    using(var verify=new SqliteConnection("Data Source="+crashStore.DatabasePath+";Pooling=False")){verify.Open();using var q=verify.CreateCommand();q.CommandText="PRAGMA integrity_check;";Check(q.ExecuteScalar()?.ToString()=="ok","recovered SQLite integrity");q.CommandText="SELECT Body FROM Messages;";Check(q.ExecuteScalar()?.ToString()==baseline.RawText,"uncommitted SQL field rolled back");}
+    cases.Add(new{Case="OwnedProcessTermination",UncommittedTransactionRolledBack=true,DatabaseIntegrity=true,Passed=true,RealApplicationKilled=false});
     Console.WriteLine(JsonSerializer.Serialize(new{Success=true,Checks=checks,SyntheticOnly=true,Cases=cases,RealWeChatStarted=false},AssistantJson.Options));
 }
 finally
