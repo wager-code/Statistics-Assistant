@@ -76,6 +76,7 @@ public sealed partial class MainWindow
   await Dialog(()=>MonitorPage.PreviewAddContactDialog(),"E-add-contact");
   SelectPage("parser");await Size(1056,650);var parser=ParserPage.RunSmoke();await Shot("02-parser-aliases");
   await Dialog(()=>_=ParserPage.PreviewAliasDialogAsync(),"C-alias");
+  Task<object>? parserComparison=null;await Dialog(()=>parserComparison=ParserPage.RunComparisonSmokeAsync(),"I-rule-comparison");var parserComparisonResult=await parserComparison!;
   ParserPage.SelectPreviewTab(1);await Shot("09-parser-units");ParserPage.SelectPreviewTab(2);await Shot("08-parser-formats");
   SelectPage("data");await Size(1056,784);await Shot("07-local-data");
   string backup=Path.Combine(directory,"synthetic-reference-backup.db");Store.Backup(backup);
@@ -89,7 +90,7 @@ public sealed partial class MainWindow
   SelectPage("receive");await ReceivePage.RunSyntheticSmokeAsync();await Shot("14-receive-diagnostics");ReceivePage.Shutdown();
   if(Store.Stats().Total!=expected)throw new InvalidOperationException("Preview unexpectedly changed messages");
   var pagination=await RunNumberedPaginationSmokeAsync();
-  return new{Success=true,SyntheticOnly=true,LiveReceiverEnabled=false,UserDatabaseTouched=false,TypographyMode="NativeDIP",BrandVisibleOnEveryPage=true,ExtraWindowZoomRemoved=true,Layouts=layouts,MessageGeometry=messageGeometry,ScreenshotMessages=expected,Pagination=pagination,Parser=parser,Screenshots=shots,NotRealWeChatAcceptance=true};
+  return new{Success=true,SyntheticOnly=true,LiveReceiverEnabled=false,UserDatabaseTouched=false,TypographyMode="NativeDIP",BrandVisibleOnEveryPage=true,ExtraWindowZoomRemoved=true,Layouts=layouts,MessageGeometry=messageGeometry,ScreenshotMessages=expected,Pagination=pagination,Parser=parser,ParserComparison=parserComparisonResult,Screenshots=shots,NotRealWeChatAcceptance=true};
  }
  private async Task<object> RunNumberedPaginationSmokeAsync()
  {

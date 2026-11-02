@@ -1,4 +1,4 @@
-param([string]$ApplicationDirectory,[string]$SetupDirectory,[string]$MsixDirectory,[string]$VerificationDirectory,[string]$OutputDirectory='deliverables/current')
+param([string]$ApplicationDirectory,[string]$SetupDirectory,[string]$MsixDirectory,[string]$VerificationDirectory,[string]$OutputDirectory='deliverables/current',[switch]$AllowOlderPackages)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Build-Storage.ps1')
 $deliveryApp=Resolve-BuildOutput Client $ApplicationDirectory
@@ -22,9 +22,21 @@ if($version -ge [version]'0.10.0.0' -and -not($ui.Cases|Where-Object {$_.Test -e
 if(-not $setup.EmbeddedVerification.Success -or -not $setup.EmbeddedVerification.EmbeddedPayloadVerified -or -not $setup.EmbeddedVerification.ExtractedFilesRemoved){throw 'Rebuild installer with actual embedded-payload verification first.'}
 if(-not([IO.Path]::GetFullPath($setup.Installer).StartsWith($deliverySetup+'\',[StringComparison]::OrdinalIgnoreCase))-or -not([IO.Path]::GetFullPath($msix.Package).StartsWith($deliveryMsix+'\',[StringComparison]::OrdinalIgnoreCase))){throw 'Package report points outside its build output.'}
 if((Get-FileHash -LiteralPath $setup.Installer).Hash-ne $setup.Sha256 -or (Get-FileHash -LiteralPath $msix.Package).Hash-ne $msix.Sha256){throw 'Final package changed after verification.'}
-if($setup.AppHashes.Exe-ne (Get-FileHash -LiteralPath (Join-Path $deliveryApp 'MessageAssistant.exe')).Hash -or $setup.AppHashes.Dll-ne (Get-FileHash -LiteralPath (Join-Path $deliveryApp 'MessageAssistant.dll')).Hash){throw 'Installer does not match this client.'}
-if($msix.AppHashes.Exe-ne $setup.AppHashes.Exe -or $msix.AppHashes.Dll-ne $setup.AppHashes.Dll){throw 'MSIX and installer do not match the same client.'}
-$report=[pscustomobject]@{Version=$version.ToString(3);IndexOnly=$true;Application=$deliveryApp;Installer=$setup.Installer;InstallerSha256=$setup.Sha256;Msix=$msix.Package;MsixSha256=$msix.Sha256;Verification=$deliveryVerification;UiFlowsPassed=@($ui.Cases|Where-Object {$_.Test -like 'UI-*'-and $_.Success}).Count;EmbeddedPayloadVerified=$true;Signed=$false;Installed=$false;NewBuildRealWeChatReceptionVerified=$false}
+$clientExeHash=(Get-FileHash -LiteralPath (Join-Path $deliveryApp 'MessageAssistant.exe')).Hash
+$clientDllHash=(Get-FileHash -LiteralPath (Join-Path $deliveryApp 'MessageAssistant.dll')).Hash
+$installerMatches=$setup.AppHashes.Exe-eq $clientExeHash -and $setup.AppHashes.Dll-eq $clientDllHash
+$msixMatches=$msix.AppHashes.Exe-eq $clientExeHash -and $msix.AppHashes.Dll-eq $clientDllHash
+foreach($component in @('Core','Storage','Receiving')){
+ $componentHash=(Get-FileHash -LiteralPath (Join-Path $deliveryApp ('MessageAssistant.'+$component+'.dll'))).Hash
+ $installerMatches=$installerMatches -and $setup.AppHashes.$component-eq $componentHash
+ $msixMatches=$msixMatches -and $msix.AppHashes.$component-eq $componentHash
+}
+if(-not $AllowOlderPackages -and (-not $installerMatches -or -not $msixMatches)){throw 'Packages do not match this client. Use AllowOlderPackages only to explicitly index a newer portable client alongside previous packages.'}
+if($AllowOlderPackages){
+ foreach($name in @('MessageAssistant.exe','MessageAssistant.dll','MessageAssistant.Core.dll','MessageAssistant.Storage.dll','MessageAssistant.Receiving.dll')){if($ui.ClientHashes.$name-ne (Get-FileHash -LiteralPath (Join-Path $deliveryApp $name)).Hash){throw 'Current-client verification hashes required before indexing older packages.'}}
+}
+$packageNotice=if($installerMatches -and $msixMatches){'安装包与当前客户端匹配。'}else{'安装器/MSIX为上一轮构建，未包含当前免安装客户端的全部修改；请使用免安装客户端验证本次功能。'}
+$report=[pscustomobject]@{Version=$version.ToString(3);IndexOnly=$true;Application=$deliveryApp;Installer=$setup.Installer;InstallerSha256=$setup.Sha256;Msix=$msix.Package;MsixSha256=$msix.Sha256;InstallerMatchesClient=$installerMatches;MsixMatchesClient=$msixMatches;PackageNotice=$packageNotice;Verification=$deliveryVerification;UiFlowsPassed=@($ui.Cases|Where-Object {$_.Test -like 'UI-*'-and $_.Success}).Count;EmbeddedPayloadVerified=$true;Signed=$false;Installed=$false;NewBuildRealWeChatReceptionVerified=$false}
 [void](New-Item -ItemType Directory -Path $destination -Force)
 [IO.File]::WriteAllText($owner,'MessageAssistant delivery index')
 $report|ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $destination 'delivery-report.json') -Encoding utf8
@@ -32,6 +44,8 @@ $index=@"
 # 当前构建入口
 
 此目录只保存入口和校验报告，不复制客户端、安装包或整份源码。重复运行更新同一目录。
+
+$packageNotice
 
 - 客户端：[$deliveryApp]($deliveryApp)
 - 安装器：[$($setup.Installer)]($($setup.Installer))

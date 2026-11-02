@@ -153,6 +153,8 @@
       </Border>
       <TextBlock Text="测试内容不进入正式统计。" Foreground="#667085" FontSize="12" />
       <TextBlock Text="保存后用于新消息，历史不自动改写。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />
+      <Button x:Name="CompareButton" Content="修改前对比" Click="CompareClick" HorizontalAlignment="Left" />
+      <TextBlock Text="用最近1000条本地记录试算草稿；不修改消息、规则或统计。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />
      </StackPanel>
     </Border>
    </Grid>

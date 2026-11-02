@@ -42,4 +42,7 @@ $msixPackage=Join-Path $msixOutput ('MessageAssistant-v'+$msixLabel+'-unsigned.m
 & (Join-Path $msixSdk.FullName 'x64/makeappx.exe') pack /d $msixStage /p $msixPackage /v *> (Join-Path $msixOutput 'makeappx.log')
 if($LASTEXITCODE -ne 0){Get-Content -LiteralPath (Join-Path $msixOutput 'makeappx.log') -Tail 25;throw 'MSIX packaging/manifest validation failed.'}
 [pscustomobject]@{Success=$true;Package=$msixPackage;Sha256=(Get-FileHash -LiteralPath $msixPackage).Hash;Signed=$false;Installed=$false;CertificateCreatedOrTrusted=$false;AppHashes=[pscustomobject]@{Exe=(Get-FileHash -LiteralPath (Join-Path $msixApp 'MessageAssistant.exe')).Hash;Dll=(Get-FileHash -LiteralPath (Join-Path $msixApp 'MessageAssistant.dll')).Hash}}|ConvertTo-Json | Set-Content -LiteralPath (Join-Path $msixOutput 'build-report.json') -Encoding utf8
+$msixReportFile=Join-Path $msixOutput 'build-report.json';$msixReport=Get-Content -LiteralPath $msixReportFile -Raw|ConvertFrom-Json
+foreach($component in @('Core','Storage','Receiving')){$msixReport.AppHashes|Add-Member -NotePropertyName $component -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $msixApp ('MessageAssistant.'+$component+'.dll'))).Hash -Force}
+$msixReport|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $msixReportFile -Encoding utf8
 Complete-PackageStorage -Kind Msix -Directory $msixOutput -KeepIntermediates:$KeepIntermediates | ConvertTo-Json -Depth 6

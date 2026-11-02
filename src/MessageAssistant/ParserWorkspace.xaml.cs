@@ -5,9 +5,9 @@ using Microsoft.UI.Xaml.Controls;
 namespace MessageAssistant;
 public sealed partial class ParserWorkspace:UserControl
 {
- private MessageStore? store;private string[] macau=[],newMacau=[];
- public ParserWorkspace(){InitializeComponent();}
- public void Configure(MessageStore source){if(store==source)return;store=source;Reload();}
+ private MessageStore? store;private string[] macau=[],newMacau=[];private CancellationTokenSource? comparisonCancellation;
+ public ParserWorkspace(){InitializeComponent();Unloaded+=(_,_)=>CancelComparison();}
+ public void Configure(MessageStore source){if(store==source)return;CancelComparison();store=source;Reload();}
  internal void Reload(){if(store is null)return;var p=store.ParsingConfiguration();macau=p.MacauAliases.ToArray();newMacau=p.NewMacauAliases.ToArray();EachEnabled.IsChecked=p.Each;SlashEnabled.IsChecked=p.Slash;BuyEnabled.IsChecked=p.Buy;TailEnabled.IsChecked=p.Tails;MiEnabled.IsChecked=p.Mi;ZodiacTableBox.SelectedIndex=p.ZodiacTableVersion=="2026-horse"?1:0;RenderAliases();Status.Text="";}
  private ParserConfiguration Draft()=>new(macau.ToArray(),newMacau.ToArray(),EachEnabled.IsChecked==true,SlashEnabled.IsChecked==true,BuyEnabled.IsChecked==true,TailEnabled.IsChecked==true,MiEnabled.IsChecked==true){ZodiacTableVersion=ZodiacTableBox.SelectedIndex==1?"2026-horse":null};
  private void RenderAliases(){NewAliasesText.Text=string.Join("、",newMacau);MacauAliasesText.Text=string.Join("、",macau);NewAliasChips.ItemsSource=newMacau;MacauAliasChips.ItemsSource=macau;}

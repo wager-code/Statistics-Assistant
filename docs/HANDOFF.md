@@ -58,6 +58,8 @@ pwsh -NoProfile -File scripts/Verify-V09.ps1 -ApplicationDirectory '<本次Clien
 
 ## 多人协作与资料保留
 
+解析草稿对比由Core的ParserComparison比较结构化结果，Storage在同一只读事务取配置/规则/经验/最多1000条消息后释放事务，WinUI只显示内存试算。禁止借对比调用Submit、Reclassify、提醒或自动保存规则。人工复核/退回/排除保留；切换账号或离页取消任务并关闭旧对比窗口。当前免安装客户端含此功能；旧安装包须在交付索引标记不匹配，不每次重打包。
+
 同步前读取最新 `main`。保留 `docs/lottery-knowledge` 的原始规则、示例、年份表和功能对照，新增进展写到 ROADMAP，不用旧版本覆盖另一会话。规则冲突先记录，金额作用对象和默认玩法未明确时不得自行扩展。
 
 源码提交不包含 `bin/obj/packages/artifacts/deliverables/local-only`、消息数据库、日志、备份、凭据、证书或安装包。删除历史文件前确认引用和后继文档，保留带日期的历史结论，不把旧实验重新标成当前状态。

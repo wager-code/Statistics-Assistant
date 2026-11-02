@@ -14,6 +14,8 @@ if(Test-Path -LiteralPath $verifyRun){
 [void](New-Item -ItemType Directory -Path $verifyRun -Force)
 [IO.File]::WriteAllText((Join-Path $verifyRun '.fixture-owner'),'MessageAssistant synthetic verification')
 $verifyResults=[Collections.Generic.List[object]]::new()
+$verifyHashes=@{}
+foreach($verifyFile in @('MessageAssistant.exe','MessageAssistant.dll','MessageAssistant.Core.dll','MessageAssistant.Storage.dll','MessageAssistant.Receiving.dll')){$verifyHashes[$verifyFile]=(Get-FileHash -LiteralPath (Join-Path $verifyApp $verifyFile)).Hash}
 $verifyCacheProjects=@('src/MessageAssistant.Core','src/MessageAssistant.Storage','src/MessageAssistant.Receiving')+@(Get-ChildItem (Join-Path $verifyRoot 'tests') -Directory|Where-Object {Test-Path (Join-Path $_.FullName ($_.Name+'.csproj'))}|ForEach-Object {'tests/'+$_.Name})
 if(-not $SkipManaged){Register-ProjectBuildCaches $verifyCacheProjects}
 Push-Location $verifyRoot
@@ -39,7 +41,8 @@ try{
    $verifyResults.Add([pscustomobject]@{Test=('UI-'+$verifyMode);Success=$true;SyntheticOnly=$true});Write-Output ('UI-'+$verifyMode+' passed')
   }finally{$verifyProcess.Dispose()}
  }
- [pscustomobject]@{Success=$true;SyntheticOnly=$true;ManagedTestsSkipped=[bool]$SkipManaged;LiveReceiverStarted=$false;UserDatabaseTouched=$false;Cases=$verifyResults;Directory=$verifyRun}|ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $verifyRun 'verification.json') -Encoding utf8
+ foreach($verifyFile in $verifyHashes.Keys){if((Get-FileHash -LiteralPath (Join-Path $verifyApp $verifyFile)).Hash-ne $verifyHashes[$verifyFile]){throw 'Client changed during verification.'}}
+ [pscustomobject]@{Success=$true;SyntheticOnly=$true;ManagedTestsSkipped=[bool]$SkipManaged;LiveReceiverStarted=$false;UserDatabaseTouched=$false;Cases=$verifyResults;ClientHashes=$verifyHashes;Directory=$verifyRun}|ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $verifyRun 'verification.json') -Encoding utf8
  if(-not $KeepBuildCache -and -not $SkipManaged){$verifyRemoved=Clear-ProjectBuildCaches $verifyCacheProjects;Write-Output ('Generated test cache removed: '+$verifyRemoved+' bytes.')}
  Write-Output $verifyRun
 }finally{Pop-Location}
