@@ -91,8 +91,8 @@ namespace {
     HANDLE StartWatch(HANDLE host,DWORD timeout){auto context=new(std::nothrow) WatchContext{host,timeout,{}};if(!context)return nullptr;memcpy(context->session,ReceiverState.config.session,16);HANDLE thread=CreateThread(nullptr,0,WatchHost,context,0,nullptr);if(!thread)delete context;return thread;}
     DWORD ApplyGroupsLocked(){
         const auto& request=ReceiverGroupRequest;
-        if(request.magic!=ReceiverMagic||request.abi!=1||request.count>64||memcmp(request.session,ReceiverState.config.session,16))return ERROR_INVALID_PARAMETER;
-        for(uint32_t i=0;i<request.count;i++){if(!receiver::ValidRoom(request.groups[i].room)||!request.groups[i].epoch||!request.groups[i].sinceUnix)return ERROR_INVALID_PARAMETER;for(uint32_t j=0;j<i;j++)if(strcmp(request.groups[i].room,request.groups[j].room)==0)return ERROR_INVALID_PARAMETER;}
+        if(request.magic!=ReceiverMagic||(request.abi!=1&&request.abi!=2)||request.count>64||memcmp(request.session,ReceiverState.config.session,16))return ERROR_INVALID_PARAMETER;
+        for(uint32_t i=0;i<request.count;i++){const auto& row=request.groups[i];if(row.reserved>1||(row.reserved&&request.abi!=2)||(row.reserved?!receiver::ValidPeer(row.room):!receiver::ValidRoom(row.room))||!row.epoch||!row.sinceUnix)return ERROR_INVALID_PARAMETER;if(row.reserved&&!IsLab()&&!profile::PrivateClientAbiVerified)return ERROR_NOT_SUPPORTED;for(uint32_t j=0;j<i;j++)if(strcmp(row.room,request.groups[j].room)==0)return ERROR_INVALID_PARAMETER;}
         AcquireSRWLockExclusive(&writer);ReceiverActiveGroups=request;ReleaseSRWLockExclusive(&writer);return 0;
     }
     DWORD StartReal(ReceiverMode mode,bool preview=false) {

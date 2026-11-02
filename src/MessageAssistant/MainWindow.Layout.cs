@@ -5,15 +5,53 @@ namespace MessageAssistant;
 
 public sealed partial class MainWindow
 {
+    private void SetInitialWindowBounds(object sender,RoutedEventArgs args)
+    {
+        Root.Loaded-=SetInitialWindowBounds;
+        double dpi=Root.XamlRoot?.RasterizationScale??1;
+        var area=Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id,Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
+        int chromeWidth=Math.Max(0,AppWindow.Size.Width-(int)Math.Round(Root.ActualWidth*dpi));
+        int chromeHeight=Math.Max(0,AppWindow.Size.Height-(int)Math.Round(Root.ActualHeight*dpi));
+        int width=Math.Max(320,Math.Min((int)Math.Round(1200*dpi)+chromeWidth,area.Width-48));
+        int height=Math.Max(320,Math.Min((int)Math.Round(800*dpi)+chromeHeight,area.Height-48));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(width,height));
+        AppWindow.Move(new Windows.Graphics.PointInt32(area.X+(area.Width-width)/2,area.Y+(area.Height-height)/2));
+        ApplyAdaptiveLayout();
+    }
     private void RootSizeChanged(object sender, SizeChangedEventArgs e) { if (_initialized) ApplyAdaptiveLayout(); }
     private void ApplyAdaptiveLayout()
     {
+        // Native DIPs: resizing the window must never magnify the whole interface.
+        ShellLayout.ColumnDefinitions[0].Width=new GridLength(200);
+        MainWorkspace.Margin=IsMessagePage?new Thickness(24,20,20,30):new Thickness(16);
+        PageTitle.FontSize=IsMessagePage?32:28;
+        CompactReceptionText.FontSize=IsMessagePage?20:13;
+        CompactReceptionButton.Margin=new Thickness(0,IsMessagePage?6:0,0,0);
+        ShellHeader.Margin=new Thickness(0,0,0,IsMessagePage?14:8);
+        DetailFooterScroll.MaxHeight=Math.Max(150,Root.ActualHeight*0.42);
+        bool shortWindow=Root.ActualHeight<850;
+        DetailCard.Padding=shortWindow?new Thickness(16):new Thickness(22,16,22,22);
+        DetailCardGrid.RowSpacing=shortWindow?12:24;
+        DetailContentStack.Spacing=shortWindow?12:20;
+        DetailComparison.RowSpacing=shortWindow?12:20;
+        StructuredPane.Spacing=shortWindow?14:22;
+        bool wrapFilters=Root.ActualWidth<1180;
+        MessageToolbar.RowSpacing=wrapFilters?12:0;
+        string[] widths=wrapFilters?["*","*","*","186","0","0"]:["2*","*","*","*","0.45*","186"];
+        for(int i=0;i<widths.Length;i++)MessageToolbar.ColumnDefinitions[i].Width=widths[i].EndsWith('*')?new GridLength(widths[i]=="*"?1:double.Parse(widths[i][..^1],System.Globalization.CultureInfo.InvariantCulture),GridUnitType.Star):new GridLength(double.Parse(widths[i],System.Globalization.CultureInfo.InvariantCulture));
+        Grid.SetColumnSpan(MessageSearchContainer,wrapFilters?3:1);
+        Grid.SetColumn(MessageExportButton,wrapFilters?3:5);
+        Grid.SetRow(ReviewMarketBox,wrapFilters?1:0);Grid.SetColumn(ReviewMarketBox,wrapFilters?0:1);
+        Grid.SetRow(ReviewConversationBox,wrapFilters?1:0);Grid.SetColumn(ReviewConversationBox,wrapFilters?1:2);
+        Grid.SetRow(ReviewDateButton,wrapFilters?1:0);Grid.SetColumn(ReviewDateButton,wrapFilters?2:3);
         bool compact = Root.ActualWidth < 1120;
         Grid.SetColumnSpan(InputCard, compact ? 2 : 1);
         Grid.SetColumn(PreviewCard, compact ? 0 : 1);
         Grid.SetColumnSpan(PreviewCard, compact ? 2 : 1);
         Grid.SetRow(PreviewCard, compact ? 1 : 0);
-        bool stacked = Root.ActualWidth < 1260;
+        ReviewLayout.ColumnDefinitions[0].Width=new GridLength(1.88,GridUnitType.Star);
+        ReviewLayout.ColumnDefinitions[1].Width=new GridLength(1,GridUnitType.Star);
+        bool stacked = true;
         Grid.SetColumnSpan(OriginalPane, stacked ? 2 : 1);
         Grid.SetColumn(StructuredPane, stacked ? 0 : 1);
         Grid.SetColumnSpan(StructuredPane, stacked ? 2 : 1);

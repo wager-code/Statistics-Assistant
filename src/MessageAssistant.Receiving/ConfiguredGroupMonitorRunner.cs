@@ -20,6 +20,7 @@ public static class ConfiguredGroupMonitorRunner
         Func<IdentityPreviewFrame,Task> receive,Action<GroupMonitorNotice> notice,CancellationToken token)
     {
         var initial=plan.Current;initial.Validate();
+        if(initial.Groups.Any(x=>x.Kind==MessageAssistant.Core.ConversationKind.Direct)&&!ConversationReceptionProfile.PrivateRuntimeValidated)throw new InvalidOperationException("私聊接收尚未通过本机身份、方向和正文核对，生产适配保持关闭。");
         if(initial.Groups.Length==0||!initial.CaptureBodies)throw new InvalidOperationException("请先开启至少一个群监控。");
         using var checkedExe=Verify(Path.Combine(directory,"NativeIdentityProbe.exe"),ConfiguredMonitorManifest.ExeSha256);
         using var checkedDll=Verify(Path.Combine(directory,"NativeGroupReceiverV08.dll"),ConfiguredMonitorManifest.DllSha256);

@@ -43,6 +43,9 @@ try
     store.SaveAutoReceiveConfiguredGroups(false);string preserved=store.RestoreBackup(backup);
     Check(File.Exists(preserved)&&store.Stats().Total==saved,"restore data and preserve pre-restore backup");
     Check(!store.AutoReceiveConfiguredGroups()&&store.MonitorTargets().Single().IsEnabled,"restored intent retained but auto reception off");
+    string resumedBackup=store.RestoreBackup(backup,resumeConfiguredReception:true);
+    Check(store.AutoReceiveConfiguredGroups()&&store.MonitorTargets().Single().IsEnabled&&File.Exists(resumedBackup),"normal UI restore resumes saved enabled groups without another switch");
+    store.SaveAutoReceiveConfiguredGroups(false);
     Check(store.Memories().Count==1,"restore human experience");
     var old=new MessageStore(preserved);Check(old.Stats().Total==saved+1,"rollback backup includes prior newer record");
     File.WriteAllText(Path.Combine(root,"invalid.db"),"not sqlite");Reject(()=>store.RestoreBackup(Path.Combine(root,"invalid.db")),"corrupt restore rejected");Check(store.Stats().Total==saved,"corrupt restore leaves data intact");
@@ -71,6 +74,7 @@ try
         }
     }
     Check(liveStore.Stats().Total==60&&liveStore.Stats().Recognized==39&&duplicates==30,"60 batch fixtures aggregate truthfully");
+    Check(liveStore.Query(limit:-1).Where(x=>x.IsRecognized).All(x=>x.ClassificationMarket=="澳门")&&liveStore.GetOverviewWorkspace(new(null,"default Macau",Market:"澳门")).Numbers.NumberAmount==780,"unmarked native-input fixtures persist and filter as Macau");
     Check(liveStore.GetOverviewWorkspace(new(null,"all")).Numbers.NumberAmount==780,"batch amount no duplicate count");
     for(int i=0;i<1000;i++)live.SubmitNative(new(scope.Session,scope.RoomId,scope.Epoch,id++,(uint)now.ToUnixTimeSeconds(),0x7bff,"01/1",now),scope);
     Check(liveStore.Stats().Total==1060&&liveStore.GetOverviewWorkspace(new(null,"all")).Numbers.NumberAmount==1780,"1000 message stress exceeds UI row cap");

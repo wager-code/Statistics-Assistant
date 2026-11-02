@@ -1,9 +1,10 @@
 namespace MessageAssistant.Core;
 
-public sealed record OverviewFilter(TimeWindow? Window, string Label, string Group = "", bool IncludeSynthetic = false, string Query = "");
-public sealed record OverviewFact(DateTimeOffset At, string Group, string? Category, ReviewStatus Review, MessageOrigin Origin);
+public sealed record OverviewFilter(TimeWindow? Window, string Label, string Group = "", bool IncludeSynthetic = false, string Query = "", string Market = "", string Play = "");
+public sealed record OverviewFact(DateTimeOffset At, string Group, string? Category, ReviewStatus Review, MessageOrigin Origin){public string? GroupId {get;init;}}
 public sealed record CountBreakdown(string Label, long Count)
 {
+    public string? GroupId {get;init;}
     public string Display => $"{Label}  ·  {Count} 条";
 }
 public sealed record TrendBucket(DateTimeOffset From, DateTimeOffset Until, string Label, long Count)
@@ -21,6 +22,7 @@ public sealed class OverviewAccumulator(OverviewFilter filter)
     private readonly Dictionary<DateOnly, long> _days = [];
     private readonly Dictionary<string, long> _categories = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _groups = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, OverviewFact> _groupDetails = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _sources = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _reviews = new(StringComparer.Ordinal);
     private long _total, _recognized, _pending, _reviewed;
@@ -28,13 +30,15 @@ public sealed class OverviewAccumulator(OverviewFilter filter)
     {
         if (filter.Window is not null && !filter.Window.Contains(fact.At)) return;
         if (!filter.IncludeSynthetic && fact.Origin == MessageOrigin.Synthetic) return;
-        if (!fact.Group.Contains(filter.Group, StringComparison.OrdinalIgnoreCase)) return;
+        if (!ConversationFilter.Matches(fact.Group,fact.GroupId,filter.Group)) return;
         _total++;
         if (fact.Category is not null) { _recognized++; if (fact.Review == ReviewStatus.Unreviewed) _pending++; }
         if (fact.Review != ReviewStatus.Unreviewed) _reviewed++;
         Increment(_days, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(fact.At, OverviewTime.Zone).Date));
-        Increment(_categories, fact.Category ?? "未归类"); Increment(_groups, fact.Group);
-        Increment(_sources, fact.Origin switch { MessageOrigin.ManualInput => "手动输入", MessageOrigin.Synthetic => "演示数据", MessageOrigin.ImportedText => "手动导入", _ => "Windows通知" });
+        Increment(_categories, fact.Category ?? "未归类");
+        string key=fact.GroupId is null?"label\0"+fact.Group:"native\0"+fact.GroupId;Increment(_groups,key);
+        if(!_groupDetails.TryGetValue(key,out var prior)||fact.At>prior.At||fact.At==prior.At&&string.CompareOrdinal(fact.Group,prior.Group)>0)_groupDetails[key]=fact;
+        Increment(_sources, fact.Origin switch { MessageOrigin.ManualInput => "手动输入", MessageOrigin.Synthetic => "演示数据", MessageOrigin.ImportedText => "手动导入", MessageOrigin.WeChatGroup => "微信监控",MessageOrigin.WeChatPrivate=>"微信私聊", _ => "Windows通知" });
         Increment(_reviews, fact.Review switch { ReviewStatus.Confirmed => "人工确认", ReviewStatus.Corrected => "人工纠正", ReviewStatus.Returned => "人工退回", _ => "未复核" });
     }
     private static void Increment<T>(Dictionary<T, long> values, T key) where T : notnull => values[key] = values.GetValueOrDefault(key) + 1;
@@ -47,7 +51,7 @@ public sealed class OverviewAccumulator(OverviewFilter filter)
         effective.Validate();
         var (trend, grain) = BuildTrend(effective);
         return new(filter, effective, new(_total, _recognized, _total - _recognized, _pending, _reviewed,
-            _groups.Keys.Count(g => g != "未指定群组")), trend, grain, Sorted(_categories), Sorted(_groups), Sorted(_sources), Sorted(_reviews), recent, now);
+            _groupDetails.Values.Count(g => g.GroupId!=null||g.Group != "未指定群组")), trend, grain, Sorted(_categories),_groups.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key,StringComparer.Ordinal).Select(x=>{var detail=_groupDetails[x.Key];return new CountBreakdown(detail.Group+(detail.GroupId!=null&&detail.Group!=detail.GroupId?" · "+detail.GroupId:""),x.Value){GroupId=detail.GroupId};}).ToArray(), Sorted(_sources), Sorted(_reviews), recent, now);
     }
     private (TrendBucket[] Trend, string Grain) BuildTrend(TimeWindow window)
     {

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup>
   <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
-  <Version>0.9.0</Version>
+  <Version>0.10.1</Version>
   <ConfiguredReceiverArtifacts Condition="'$(ConfiguredReceiverArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeConfiguredGroupMonitor-v08</ConfiguredReceiverArtifacts>
   <GroupResponseArtifacts Condition="'$(GroupResponseArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeGroupDiscovery</GroupResponseArtifacts>
   <GroupUiArtifacts Condition="'$(GroupUiArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeGroupDiscoveryUi</GroupUiArtifacts>
@@ -22,6 +22,7 @@
   <Content Include="$(NativeReceiverArtifacts)\NativeGroupReceiver.dll" Link="NativeGroupReceiver.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NativeReceiverArtifacts)\NativeGroupReceiver.dll')"/>
   <Content Include="$(NativeReceiverArtifacts)\NativeReceiverLab.exe" Link="NativeReceiverLab.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NativeReceiverArtifacts)\NativeReceiverLab.exe')"/>
   <Content Include="$(PreviewHostArtifacts)\NativeTargetPreview.exe" Link="NativeTargetPreview.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(PreviewHostArtifacts)\NativeTargetPreview.exe')"/>
+  <Content Include="$(PreviewHostArtifacts)\NativeGroupNamePipeline.dll" Link="NativeGroupNamePipeline.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(PreviewHostArtifacts)\NativeGroupNamePipeline.dll')"/>
   <Content Include="$(GroupResponseArtifacts)\NativeGroupDiscovery.dll" Link="NativeGroupDiscovery.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(GroupResponseArtifacts)\NativeGroupDiscovery.dll')"/>
   <Content Include="$(GroupUiArtifacts)\NativeGroupDiscoveryUi.dll" Link="NativeGroupDiscoveryUi.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(GroupUiArtifacts)\NativeGroupDiscoveryUi.dll')"/>
   <Content Include="$(GroupSessionArtifacts)\NativeGroupSessionDiscovery.dll" Link="NativeGroupSessionDiscovery.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(GroupSessionArtifacts)\NativeGroupSessionDiscovery.dll')"/>

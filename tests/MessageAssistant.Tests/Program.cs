@@ -53,8 +53,8 @@ void Throws(Action action)
     bool threw = false; try { action(); } catch (ArgumentException) { threw = true; } catch (InvalidOperationException) { threw = true; } catch (System.Data.Common.DbException) { threw = true; }
     Check(threw);
 }
-var scratchRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "test-data", Guid.NewGuid().ToString("N")));
-Directory.CreateDirectory(scratchRoot);
+using var testScratch=TestScratch.Open();
+var scratchRoot=testScratch.DirectoryPath;
 (MessageStore store, MessageService service) Fresh()
 {
     var store = new MessageStore(Path.Combine(scratchRoot, Guid.NewGuid().ToString("N") + ".db"));
@@ -94,11 +94,17 @@ Test("Duplicate numeric identifiers preserved and warned", () =>
     var result = NumberAmountParser.Parse("01 1 02各10");
     Check(result.Items.Length == 3 && result.Warnings.Length == 1);
 });
-Test("Incomplete ambiguous or multiple amount blocks never partially extracted", () =>
+Test("Incomplete ambiguous or unseparated amount blocks never partially extracted", () =>
 {
-    foreach (var text in new[] { "01.02各", "各310", "01.02各30或310", "01各30\n02各40", "说明：01.02各310", "01.02各310 总计620", "01.02 310", "01.02各1.234", "01.02各-10", "01.02各0" })
+    foreach (var text in new[] { "01.02各", "各310", "01.02各30或310", "01各30 02各40", "说明：01.02各310", "01.02各310 总计620", "01.02 310", "01.02各1.234", "01.02各-10", "01.02各0" })
         Check(!NumberAmountParser.Parse(text).IsRecognized, text);
 });
+Test("Explicit multiline and semicolon blocks preserve each original amount",()=>{foreach(string text in new[]{"01各30\n02各40","01各30；02各40","01各30;02各40"}){var r=NumberAmountParser.Parse(text);Check(r.IsRecognized&&r.Items.Length==2&&r.Items[0].Amount==30&&r.Items[1].Amount==40);}});
+Test("One unknown segment keeps entire message unclassified",()=>{foreach(string text in new[]{"01各30\n普通文字","01各30\n50各40","01各30\n02各-1"})Check(!NumberAmountParser.Parse(text).IsRecognized);});
+Test("Mixed source labels are never flattened into one category",()=>Check(!NumberAmountParser.Parse("门特01各10\n平特02各20").IsRecognized));
+Test("Tail groups and numbers remain distinct in multiple blocks",()=>{var r=NumberAmountParser.Parse("01各10\n1尾各20");Check(r.Items.Count(x=>x.Kind==TargetKind.Number)==1&&r.Items.Count(x=>x.Kind==TargetKind.TailGroup)==1);});
+Test("Repeated targets across blocks are retained with warning",()=>{var r=NumberAmountParser.Parse("01各10\n01各20");Check(r.Items.Length==2&&r.Items.Sum(x=>x.Amount)==30&&r.Warnings.Any(x=>x.Contains("重复")));});
+Test("Multiline message uses common board and review pipeline",()=>{var(store,service)=Fresh();var record=service.Submit("01各10\n02各20","SYNTHETIC",MessageOrigin.Synthetic).Message;var board=store.GetOverviewWorkspace(new(null,"All",IncludeSynthetic:true));Check(record.IsRecognized&&board.Numbers.NumberAmount==30&&store.Stats().Total==1);});
 Test("Oversized amount, identifiers, text and item counts remain unclassified", () =>
 {
     Check(!NumberAmountParser.Parse("01各1000000000").IsRecognized);
@@ -314,7 +320,7 @@ Test("Manual tail correction preserves type label original and history", () =>
 {
     var (store, service) = Fresh(); var record = Synthetic(service, "平特1-2尾各500");
     var corrected = service.Review(record.Id, ReviewStatus.Corrected, "尾数组与单项金额", "1 2", "600", null, true, TargetKind.TailGroup);
-    Check(corrected.Current.Items.All(i => i.Kind == TargetKind.TailGroup && i.Amount == 600) && corrected.Current.SourceLabel == "平特");
+    Check(corrected.Current.Items.All(i => i.Kind == TargetKind.TailGroup && i.Amount == 600) && corrected.Current.SourceLabel == record.Current.SourceLabel && corrected.ClassificationMarket == "澳门");
     Check(store.History(record.Id).Single().Before.Items.All(i => i.Amount == 500));
 });
 Test("Batch preview does not write; batch save preserves unknown lines and deduplicates", () =>
@@ -344,6 +350,29 @@ Test("Old JSON records default to concrete number kind", () =>
 {
     var item = JsonSerializer.Deserialize<NumberAmount>("{\"Number\":\"01\",\"Amount\":10}", AssistantJson.Options)!;
     Check(item.Kind == TargetKind.Number && item.Amount == 10);
+});
+Test("Startup command quotes an executable path containing spaces",()=>Check(StartupCommand.Build(@"C:\Synthetic Path\App.exe",false)=="\"C:\\Synthetic Path\\App.exe\""));
+Test("Portable startup retains only the fixed portable argument",()=>Check(StartupCommand.Build(@"C:\Synthetic Path\App.exe",true)=="\"C:\\Synthetic Path\\App.exe\" --portable"));
+Test("Startup command rejects relative paths and non executables",()=>{Throws(()=>StartupCommand.Build("app.exe",false));Throws(()=>StartupCommand.Build(@"C:\synthetic.txt",false));});
+Test("Startup command rejects quotes and control characters",()=>{Throws(()=>StartupCommand.Build("C:\\bad\"name.exe",false));Throws(()=>StartupCommand.Build("C:\\bad\nname.exe",false));});
+Test("Compact recognized display reports inclusion without faking human approval",()=>{
+ var value=NumberAmountParser.Parse("07.19各20米");var message=new MessageRecord("display","display","测试群","07.19各20米",MessageOrigin.Synthetic,DateTimeOffset.Now,value,value);
+ Check(message.CompactStatus=="已计入 40 元"&&message.ReviewStatus==ReviewStatus.Unreviewed&&!message.IsHumanReviewed);
+ Check(message.CompactPreview==message.RawText&&!message.CompactStatus.Contains("待人工复核"));
+ var json=JsonSerializer.Serialize(message,AssistantJson.Options);Check(!json.Contains("CompactPreview",StringComparison.OrdinalIgnoreCase)&&!json.Contains("CompactStatus",StringComparison.OrdinalIgnoreCase));
+});
+Test("Compact unknown and excluded states never claim counted amounts",()=>{
+ var value=NumberAmountParser.Parse("测试普通消息");var message=new MessageRecord("display","display","测试群","测试普通消息",MessageOrigin.Synthetic,DateTimeOffset.Now,value,value);
+ Check(message.CompactStatus=="未识别 · 未计入"&&(message with{ExcludedFromReports=true}).CompactStatus=="已排除"&&message.RawText=="测试普通消息");
+});
+Test("Ambiguous repeated numbers remain uncounted in compact display",()=>{
+ var value=NumberAmountParser.Parse("03/10") with{Items=[new("03",10),new("03",10)]};var message=new MessageRecord("display","display","测试群","03.03各10",MessageOrigin.Synthetic,DateTimeOffset.Now,value,value);
+ Check(message.CompactStatus=="需核对 · 未计入"&&!message.IsHumanReviewed);
+});
+Test("Compact group preview hides technical prefixes while original remains intact",()=>{
+ var now=DateTimeOffset.Now;var value=NumberAmountParser.Parse("07.19各20米");var message=new MessageRecord("display","display","fixture@chatroom","wxid_synthetic:\n07.19各20米",MessageOrigin.Synthetic,now,value,value){NativeIdentity=new("fixture@chatroom","1",now,now,Guid.NewGuid(),1)};
+ Check(message.CompactPreview=="07.19各20米"&&message.RawText.StartsWith("wxid_synthetic:")&&!message.CompactContext.Contains("fixture@chatroom"));
+ var direct=message with{NativeIdentity=message.NativeIdentity with{Kind=ConversationKind.Direct}};Check(direct.CompactPreview.StartsWith("wxid_synthetic:"));
 });
 Console.WriteLine($"Manual-input prototype tests: {passed} passed, {failed} failed. Synthetic fixtures only; no Windows notifications.");
 OverviewTests.Run(Test, Check, Throws, Fresh);

@@ -8,8 +8,8 @@ public sealed partial class MessageService
     public Recognition[] PreviewImports(IReadOnlyList<ImportedMessage> rows)
     {
         if (rows.Count is 0 or > TextImport.MaxMessages) throw new ArgumentException("每次导入需要1–10000条消息。");
-        var rules = store.Rules(); var memories = store.Memories();
-        return rows.Select(row => { TextImport.Validate(row); return _engine.Recognize(row.Text, row.Group.Trim(), MessageOrigin.ImportedText, rules, memories); }).ToArray();
+        var rules = store.Rules(); var memories = store.Memories();var configuration=store.ParsingConfiguration();
+        return rows.Select(row => { TextImport.Validate(row); return _engine.Recognize(row.Text, row.Group.Trim(), MessageOrigin.ImportedText, rules, memories,configuration:configuration); }).ToArray();
     }
     public IReadOnlyList<SubmitResult> Import(IReadOnlyList<ImportedMessage> rows)
     {

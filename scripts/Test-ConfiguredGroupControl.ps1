@@ -9,7 +9,7 @@ $controlStart.UseShellExecute=$false;$controlStart.CreateNoWindow=$true
 $controlStart.RedirectStandardInput=$true;$controlStart.RedirectStandardOutput=$true;$controlStart.RedirectStandardError=$true
 foreach($controlArg in @('--pid',[string]$controlCandidates[0].Id,'--monitor-configured-groups')){$controlStart.ArgumentList.Add($controlArg)}
 $controlSession=[Guid]::NewGuid().ToString();$controlSince=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()+1
-$controlGroup=@{RoomId='56905722795@chatroom';Epoch=1;SinceUnix=$controlSince}
+$controlGroup=@{RoomId='10000000000@chatroom';Epoch=1;SinceUnix=$controlSince}
 $controlSelection=@{Session=$controlSession;StartedUnix=$controlSince;Revision=1;CaptureBodies=$false;Groups=@($controlGroup)}
 $controlLines=[Collections.Generic.List[string]]::new();$controlProcess=[Diagnostics.Process]::Start($controlStart)
 function Read-ControlFrame([string]$expected){

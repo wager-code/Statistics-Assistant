@@ -1,4 +1,4 @@
-param([string]$Name = 'MessageAssistant-v0.9-source.zip')
+param([string]$Name = 'MessageAssistant-source.zip')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.IO.Compression
@@ -13,7 +13,7 @@ $zip = [IO.Compression.ZipFile]::Open($zipPath,[IO.Compression.ZipArchiveMode]::
 try {
  foreach ($file in $files) {
   $relative = $file.FullName.Substring($projectPath.Length+1)
-  if ($relative -match '(^|\\)(bin|obj|packages|data|test-data|artifacts|\.git)(\\|$)' -or $file.Name -match '\.db(?:-wal|-shm|-journal)?$|\.bak$|\.log$|\.pfx$|\.p12$') { continue }
+  if ($relative -match '(^|\\)(bin|obj|packages|data|test-data|artifacts|deliverables|local-only|\.git|__pycache__)(\\|$)' -or $file.Name -match '\.db(?:-wal|-shm|-journal)?$|\.(bak|log|pfx|p12|pem|key|cer|pyc|exe|dll|obj|pdb|lib|exp|zip|7z|msix|msixbundle)$') { continue }
   [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$file.FullName,$relative.Replace('\','/'),[IO.Compression.CompressionLevel]::Optimal) | Out-Null
  }
 } finally { $zip.Dispose() }

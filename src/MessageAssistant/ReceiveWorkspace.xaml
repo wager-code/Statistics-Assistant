@@ -15,7 +15,7 @@
   <Border Style="{StaticResource ReceiveCard}" Visibility="Collapsed"><StackPanel Spacing="12">
    <TextBlock Text="旧版测试群正文 · 限时实验" FontSize="20" FontWeight="SemiBold"/>
    <TextBlock Text="已观察到测试批次的3条群路由记录，正文尚待验证。只绑定该候选群ID，观察90秒；不保存到数据库，不计入金额。每轮结束后需重启微信再试。" TextWrapping="Wrap" Foreground="#5D7365"/>
-   <TextBox Header="本轮候选测试群ID" Text="56905722795@chatroom" IsReadOnly="True"/>
+   <TextBox Header="本轮候选测试群ID" Text="10000000000@chatroom" IsReadOnly="True"/>
    <CheckBox x:Name="LiveConsent" Content="我确认该ID对应我的测试群，授权本轮读取其文字并在这里人工核对。" Unchecked="LiveConsentUnchecked"/>
    <StackPanel Orientation="Horizontal" Spacing="10"><Button x:Name="LiveStartButton" Content="开始90秒正文实验" Click="LiveStartClick" MinHeight="44"/><Button x:Name="LivePauseButton" Content="暂停" Click="LivePauseClick" IsEnabled="False" MinHeight="44"/><Button x:Name="LiveResumeButton" Content="继续" Click="LiveResumeClick" IsEnabled="False" MinHeight="44"/><Button x:Name="LiveStopButton" Content="结束读取并保留抽查" Click="LiveStopClick" IsEnabled="False" MinHeight="44"/></StackPanel>
    <TextBlock x:Name="LiveStatus" Text="等待本人确认；不会自动开始读取。暂停期间不补采。" TextWrapping="Wrap"/>

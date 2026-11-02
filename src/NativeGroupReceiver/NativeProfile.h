@@ -8,10 +8,11 @@ namespace profile {
     // Only a real exact-version metadata/ABI/recovery experiment may change this gate.
     // Synthetic host tests cannot turn local WeChat compatibility on.
     constexpr bool RealClientAbiVerified = false;
+    constexpr bool PrivateClientAbiVerified = false;
     // Actual 2026-10-27 23:01-23:02 controlled routing experiment: 3 items, same room,
     // matching vtables, no body reads, entry restored. This is NOT body/identity verification.
     constexpr bool ControlledRoutingObserved = true;
-    constexpr char PreviewRoom[] = "56905722795@chatroom";
+    constexpr char PreviewRoom[] = "10000000000@chatroom";
     constexpr uint32_t PreviewConsent = 0x50525631;
     constexpr uint32_t GroupMonitorConsent=0x4752504d;
 }

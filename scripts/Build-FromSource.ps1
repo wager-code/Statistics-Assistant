@@ -1,9 +1,17 @@
-param([switch]$RunManagedTests)
+param([switch]$RunManagedTests,[string]$OutputDirectory,[string]$ApplicationDirectory,[switch]$KeepBuildCache)
 $ErrorActionPreference='Stop';$sourceRoot=Split-Path -Parent $PSScriptRoot
-$sourceRelative='artifacts/source-build-'+[Guid]::NewGuid().ToString('N')
-$sourceOutput=Join-Path $sourceRoot $sourceRelative
+. (Join-Path $PSScriptRoot 'Build-Storage.ps1')
+$sourceOutput=Resolve-BuildOutput -Role Native -Override $OutputDirectory
+$sourceApp=Resolve-BuildOutput -Role Client -Override $ApplicationDirectory
+Assert-SeparateBuildOutputs @($sourceOutput,$sourceApp)
+if(-not $sourceOutput.StartsWith($sourceRoot+'\artifacts\',[StringComparison]::OrdinalIgnoreCase)){throw 'Source build must stay under project artifacts.'}
+$sourceRelative=[IO.Path]::GetRelativePath($sourceRoot,$sourceOutput)
+& (Join-Path $PSScriptRoot 'Assert-BuildOutputIdle.ps1') -Directory @($sourceOutput,$sourceApp)
 function Assert-SourceStep([string]$description){if($LASTEXITCODE -ne 0){throw $description}}
 function Write-SourceManifest([string]$relative,[string]$content){[IO.File]::WriteAllText((Join-Path $sourceRoot $relative),$content,[Text.UTF8Encoding]::new($false))}
+$sourceCacheProjects=@('src/MessageAssistant.Core','src/MessageAssistant.Storage','src/MessageAssistant.Receiving','src/MessageAssistant','src/NativeTargetPreview','src/NativeIdentityProbe')
+if($RunManagedTests){$sourceCacheProjects+=@(Get-ChildItem (Join-Path $sourceRoot 'tests') -Directory|Where-Object {Test-Path (Join-Path $_.FullName ($_.Name+'.csproj'))}|ForEach-Object {'tests/'+$_.Name})}
+Register-ProjectBuildCaches $sourceCacheProjects
 Push-Location $sourceRoot
 try{
  # Every native build runs its own lab before publishing fingerprints. These are
@@ -20,6 +28,7 @@ try{
  Assert-SourceStep 'Name parser build/lab failed'
  & pwsh -NoProfile -File scripts/Build-GroupDiscovery.ps1 -PipelineSource -OutputDirectory ($sourceRelative+'/groups-pipeline')
  Assert-SourceStep 'Group metadata pipeline build/lab failed'
+
  $sourceNative=Join-Path $sourceOutput 'receiver'
  $sourceNativeHash=(Get-FileHash -LiteralPath (Join-Path $sourceNative 'NativeGroupReceiverV08.dll')).Hash
  Write-SourceManifest 'src/NativeIdentityProbe/ProbeManifest.g.cs' "internal static class ProbeManifest {internal const string DllSha256=`"$sourceNativeHash`";}`n"
@@ -35,9 +44,10 @@ try{
  Copy-Item -LiteralPath (Join-Path $sourceNative 'NativeGroupReceiverV08.dll') -Destination (Join-Path $sourceIdentity 'NativeGroupReceiverV08.dll')
  $sourceIdentityHash=(Get-FileHash -LiteralPath (Join-Path $sourceIdentity 'NativeIdentityProbe.exe')).Hash
  foreach($sourceManifest in @('IdentityPreviewManifest','ConfiguredMonitorManifest')){Write-SourceManifest ('src/MessageAssistant.Receiving/'+$sourceManifest+'.g.cs') "namespace MessageAssistant.Receiving;public static class $sourceManifest {public const string ExeSha256=`"$sourceIdentityHash`";public const string DllSha256=`"$sourceNativeHash`";}`n"}
- if($RunManagedTests){foreach($sourceTest in @('MessageAssistant.Tests','MessageAssistant.Receiving.Tests','IdentityPreview.Tests','NativeIdentityPolicy.Tests','MonitorTargets.Tests','GroupMonitorProtocol.Tests','GroupMonitorPlan.Tests','NativeStorage.Tests','ReleaseAcceptance.Tests','Setup.Tests')){& dotnet run --project ('tests/'+$sourceTest+'/'+$sourceTest+'.csproj') -p:RestorePackagesPath="$sourceRoot\packages";Assert-SourceStep ($sourceTest+' failed')}}
- $sourceApp=Join-Path $sourceOutput 'MessageAssistant'
- & dotnet publish src/MessageAssistant -c Release -p:Platform=x64 -p:RestorePackagesPath="$sourceRoot\packages" "-p:NativeReceiverArtifacts=$sourceNative" "-p:PreviewHostArtifacts=$sourcePreview" "-p:IdentityArtifacts=$sourceIdentity" "-p:ConfiguredReceiverArtifacts=$sourceIdentity" "-p:GroupResponseArtifacts=$(Join-Path $sourceOutput 'groups-response')" "-p:GroupUiArtifacts=$(Join-Path $sourceOutput 'groups-ui')" "-p:GroupSessionArtifacts=$(Join-Path $sourceOutput 'groups-session')" -o $sourceApp
+ if($RunManagedTests){& pwsh -NoProfile -File tests/BuildStorage.Tests.ps1;Assert-SourceStep 'Storage lifecycle checks failed'}
+ if($RunManagedTests){foreach($sourceTest in @('MessageAssistant.Tests','MessageAssistant.Receiving.Tests','IdentityPreview.Tests','NativeIdentityPolicy.Tests','MonitorTargets.Tests','GroupMonitorProtocol.Tests','GroupMonitorPlan.Tests','NativeStorage.Tests','ReleaseAcceptance.Tests','Setup.Tests','RecordAudit.Tests')){& dotnet run --project ('tests/'+$sourceTest+'/'+$sourceTest+'.csproj') -p:RestorePackagesPath="$sourceRoot\packages";Assert-SourceStep ($sourceTest+' failed')}}
+ & pwsh -NoProfile -File scripts/Publish-Managed.ps1 -SourceBuild $sourceRelative -OutputDirectory $sourceApp -PreviewHostDirectory $sourcePreview -KeepBuildCache:$KeepBuildCache
  Assert-SourceStep 'WinUI source build failed'
+ if(-not $KeepBuildCache){$sourceRemoved=Clear-ProjectBuildCaches $sourceCacheProjects;Write-Output ('Generated cache removed: '+$sourceRemoved+' bytes; incremental obj metadata retained.')}
  [pscustomobject]@{Success=$true;Output=$sourceApp;NativeLabsPassed=$true;ManagedTestsRequested=[bool]$RunManagedTests;WeChatVersion='4.1.10.27 only';LiveWeChatStarted=$false;UserDataCopied=$false} | ConvertTo-Json
 }finally{Pop-Location}

@@ -22,6 +22,7 @@ public sealed partial class MainWindow
             ChooseImportButton.IsEnabled=false;ImportStatusText.Text="正在解析文件，尚未写入数据库…";
             if(new FileInfo(file.Path).Length>TextImport.MaxBytes)throw new ArgumentException("导入文件不能超过5MB。");
             await LoadImportPreviewAsync(file.FileType,await File.ReadAllBytesAsync(file.Path));
+            await ShowImportDialogAsync(file.Name);
         }
         catch(Exception ex){ImportStatusText.Text=ex is ArgumentException or InvalidOperationException?ex.Message:$"导入预览失败（0x{ex.HResult:X8}），没有写入消息。";}
         finally{ChooseImportButton.IsEnabled=true;}
@@ -66,13 +67,33 @@ public sealed partial class MainWindow
         try
         {
             var file=await OpenPicker(".db").PickSingleFileAsync();if(file is null)return;
-            var choice=await new ContentDialog { XamlRoot=Root.XamlRoot,Title="恢复这份数据库备份？",Content="将先停止接收并备份当前数据，再替换消息、规则、人工经验和群配置。恢复后自动接收保持关闭。请选择本软件的备份，不要选择微信数据库。",PrimaryButtonText="停止接收并恢复",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close }.ShowAsync();
-            if(choice!=ContentDialogResult.Primary)return;
+            if(!await ConfirmRestoreAsync(file.Path))return;
             await StopForDataRestoreAsync();
-            string preserved=Store.RestoreBackup(file.Path);
-            MonitorPage.Configure(Store);UpdateCounts();RefreshRules();_selectedId=null;_lastSavedId=null;ClearInspector();importRows=null;CommitImportButton.IsEnabled=false;ImportPreviewList.ItemsSource=null;
-            Show("恢复完成。自动接收保持关闭，请核对群配置后开启。恢复前的数据已保存到："+preserved);
+            string preserved;
+            try{preserved=Store.RestoreBackup(file.Path,resumeConfiguredReception:captureEnabled);}
+            finally{ResumeAlerts();if(captureEnabled){Store.SaveAutoReceiveConfiguredGroups(true);_ = PollCaptureAsync();}}
+            MonitorPage.Configure(Store);ParserPage.Configure(Store);ParserPage.Reload();UpdateCounts();RefreshRules();_selectedId=null;_lastSavedId=null;ClearInspector();importRows=null;CommitImportButton.IsEnabled=false;ImportPreviewList.ItemsSource=null;
+            Show("恢复完成，正在自动连接已开启的群。恢复前的数据已保存到："+preserved);
         }
         catch(Exception ex){Show(ex is ArgumentException or InvalidOperationException or InvalidDataException?ex.Message:$"恢复未完成（0x{ex.HResult:X8}）；请保留原数据库和备份。",true);}
+    }
+    private async Task<bool> ConfirmRestoreAsync(string path)
+    {
+            long rows=await Task.Run(()=>Store.InspectBackup(path));
+            var panel=new StackPanel{Spacing=14};panel.Children.Add(new TextBlock{Text=Path.GetFileName(path),FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});panel.Children.Add(new TextBlock{Text=$"文件时间　{TimeZoneInfo.ConvertTime(new DateTimeOffset(File.GetLastWriteTimeUtc(path)),OverviewTime.Zone):yyyy-MM-dd HH:mm}\n所属账号　已通过当前工作区校验\n消息数量　{rows}条",TextWrapping=TextWrapping.Wrap});panel.Children.Add(new InfoBar{IsOpen=true,IsClosable=false,Severity=InfoBarSeverity.Warning,Message="恢复前自动备份当前数据，并暂时停止接收。"});panel.Children.Add(new TextBlock{Text="恢复后按保存的监控开关重新连接。",TextWrapping=TextWrapping.Wrap});
+            var choice=await DialogPresentation.ShowAsync(new ContentDialog { XamlRoot=Root.XamlRoot,Title="恢复本地备份",Content=panel,PrimaryButtonText="备份当前库并恢复",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close });
+            return choice==ContentDialogResult.Primary;
+    }
+    private async void OpenDataFolderClick(object sender,RoutedEventArgs e)
+    {
+        try{var folder=await Windows.Storage.StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(Store.DatabasePath)!);if(!await Windows.System.Launcher.LaunchFolderAsync(folder))Show("未能打开本机数据目录。",true);}catch(Exception){Show("未能打开本机数据目录。",true);}
+    }
+    private async Task ShowImportDialogAsync(string fileName)
+    {
+        if(importRows is null)return;var rows=importRows;var decisions=Service.PreviewImports(rows);var table=new StackPanel{Spacing=8};
+        foreach(var pair in rows.Zip(decisions).Take(30)){var row=new Grid{ColumnSpacing=12};row.ColumnDefinitions.Add(new(){Width=new GridLength(2,GridUnitType.Star)});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=new GridLength(80)});row.Children.Add(new TextBlock{Text=pair.First.Text,TextWrapping=TextWrapping.Wrap,MaxLines=2});var category=new TextBlock{Text=pair.Second.IsRecognized?MessageClassification.Market(pair.Second)+" · "+MessageClassification.Play(pair.Second):"待处理",TextWrapping=TextWrapping.Wrap};Grid.SetColumn(category,1);row.Children.Add(category);var amount=new TextBlock{Text=pair.Second.IsRecognized?NumberBoardCsv.Money(pair.Second.Items.Sum(x=>x.Amount))+"元":"—"};Grid.SetColumn(amount,2);row.Children.Add(amount);table.Children.Add(row);}
+        var body=new StackPanel{Spacing=14,MinWidth=540};body.Children.Add(new TextBlock{Text=$"{fileName}\n共{rows.Count}条，来源：手动导入。",TextWrapping=TextWrapping.Wrap});body.Children.Add(new ScrollViewer{Content=table,MaxHeight=360});var status=new TextBlock{Text="确认后保存到本机；无法识别的内容仍保留。",TextWrapping=TextWrapping.Wrap};body.Children.Add(status);
+        var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,Title="导入预览",Content=body,PrimaryButtonText=$"确认导入{rows.Count}条",CloseButtonText="取消"};dialog.PrimaryButtonClick+=(_,args)=>{CommitImportClick(this,new());if(importRows!=null){args.Cancel=true;status.Text=Notice.Message;}};
+        await DialogPresentation.ShowAsync(dialog);
     }
 }

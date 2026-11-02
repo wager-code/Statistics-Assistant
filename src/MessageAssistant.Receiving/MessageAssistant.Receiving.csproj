@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup><TargetFramework>net8.0-windows</TargetFramework></PropertyGroup>
  <ItemGroup><ProjectReference Include="../MessageAssistant.Core/MessageAssistant.Core.csproj" /></ItemGroup>
+ <ItemGroup><Compile Include="../NativeCounterProbe/SignatureTrust.cs" Link="SignatureTrust.cs" /></ItemGroup>
 </Project>

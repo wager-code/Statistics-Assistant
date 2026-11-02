@@ -19,8 +19,8 @@ public sealed partial class MessageStore
             while (reader.Read())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var message = Read<MessageRecord>(reader.GetString(0)); board.Add(message);
-                overview.Add(new(message.CreatedAt, message.GroupName, message.Current.Category, message.ReviewStatus, message.Origin));
+                var message = Read<MessageRecord>(reader.GetString(0)); if(!MessageClassification.Matches(message,filter))continue; board.Add(message);
+                overview.Add(new(message.CreatedAt, message.GroupName, message.Current.Category, message.ReviewStatus, message.Origin){GroupId=message.NativeIdentity?.RoomId});
                 if (recent.Count < 6) recent.Add(message);
             }
         }

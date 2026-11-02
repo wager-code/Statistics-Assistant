@@ -6,13 +6,13 @@ public sealed partial class MessageStore
     // Keep only an opaque identity tombstone after message deletion, so a replay cannot resurrect it.
     internal NativeSubmitResult CommitNative(MessageRecord message,MonitorTarget expected)
     {
-        if(message.Origin!=MessageOrigin.WeChatGroup||message.NativeIdentity is null)throw new InvalidDataException("需要经过身份校验的群消息。");
+        if(message.NativeIdentity is null||message.Origin!=(message.NativeIdentity.Kind==ConversationKind.Group?MessageOrigin.WeChatGroup:MessageOrigin.WeChatPrivate)||message.NativeIdentity.Kind==ConversationKind.Direct&&BoundAccount is null)throw new InvalidDataException("需要经过账号和会话身份校验的微信消息。");
         using var connection=Open();using var transaction=connection.BeginTransaction();using var command=connection.CreateCommand();command.Transaction=transaction;
         command.CommandText="SELECT Payload FROM MonitorTargets WHERE Key=$key;";command.Parameters.AddWithValue("$key",expected.Key);
         var saved=command.ExecuteScalar() as string;
         if(saved is null)return new(NativeSubmitDecision.NotAuthorized);
         var actual=Read<MonitorTarget>(saved);
-        if(actual.Kind!=ConversationKind.Group||!actual.IsEnabled||actual.Source=="Synthetic"||actual.TargetId!=message.NativeIdentity.RoomId||actual.Revision!=expected.Revision)return new(NativeSubmitDecision.NotAuthorized);
+        if(actual.Kind!=message.NativeIdentity.Kind||!actual.IsEnabled||actual.Source=="Synthetic"||actual.TargetId!=message.NativeIdentity.RoomId||actual.Revision!=expected.Revision)return new(NativeSubmitDecision.NotAuthorized);
         command.Parameters.Clear();command.CommandText="SELECT Value FROM Settings WHERE Key='autoReceiveConfiguredGroups';";var receivePreference=command.ExecuteScalar();
         if(receivePreference is not null&&receivePreference.ToString()!="1")return new(NativeSubmitDecision.NotAuthorized);
         command.Parameters.Clear();command.CommandText="SELECT RecordId FROM NativeReceipts WHERE Identity=$identity;";command.Parameters.AddWithValue("$identity",message.Fingerprint);
@@ -27,6 +27,7 @@ public sealed partial class MessageStore
         command.Parameters.Clear();command.CommandText="INSERT INTO Messages(Id,Fingerprint,GroupName,Body,Category,ReviewStatus,Origin,CreatedAt,Revision,Payload) VALUES($id,$hash,$group,$body,$category,$review,$origin,$at,$revision,$payload);";
         BindMessage(command,message);command.ExecuteNonQuery();
         command.Parameters.Clear();command.CommandText="INSERT INTO NativeReceipts(Identity,RecordId) VALUES($identity,$record);";command.Parameters.AddWithValue("$identity",message.Fingerprint);command.Parameters.AddWithValue("$record",message.Id);command.ExecuteNonQuery();
+        QueueAlert(connection,transaction,message,DateTimeOffset.Now);
         transaction.Commit();return new(NativeSubmitDecision.Added,message);
     }
 }

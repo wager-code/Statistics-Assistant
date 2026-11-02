@@ -29,17 +29,14 @@ public sealed class NumberBoardAccumulator(OverviewFilter filter)
     {
         if (filter.Window is not null && !filter.Window.Contains(message.CreatedAt)) return;
         if (!filter.IncludeSynthetic && message.Origin == MessageOrigin.Synthetic) return;
-        if (!message.GroupName.Contains(filter.Group, StringComparison.OrdinalIgnoreCase)) return;
+        if (!ConversationFilter.Matches(message.GroupName,message.NativeIdentity?.RoomId,filter.Group)) return;
         if (filter.Query.Length > 0 && !message.RawText.Contains(filter.Query, StringComparison.OrdinalIgnoreCase)
             && !(message.Current.Category?.Contains(filter.Query, StringComparison.OrdinalIgnoreCase) ?? false)) return;
+        if (!MessageClassification.Matches(message,filter)) return;
         if (!_ids.Add(message.Id)) return;
         _keys.Add(new(message.Id, message.Revision));
         var result = message.Current;
-        string? excluded = !result.IsRecognized ? "未归类，未计入"
-            : result.Items.Length == 0 ? "无号码金额，未计入"
-            : result.Items.Length > NumberAmountParser.MaxItems || !NumberAmountParser.HasValidTargets(result) ? "字段无效，未计入"
-            : message.ReviewStatus == ReviewStatus.Unreviewed && result.Items.GroupBy(i => (i.Kind, int.Parse(i.Number, CultureInfo.InvariantCulture))).Any(g => g.Count() > 1)
-                ? "含重复号码，请确认后累计" : null;
+        string? excluded = NumberBoardPolicy.ExclusionReason(message);
         if (excluded is null)
         {
             foreach (var item in result.Items)
@@ -76,6 +73,7 @@ public static class NumberBoardCsv
         output.Append("范围,").Append(Escape(snapshot.Filter.Label + " · " + (snapshot.Filter.Window is null ? "全部时间" : OverviewTime.Describe(snapshot.Filter.Window))))
             .Append(",\r\n群组,").Append(Escape(snapshot.Filter.Group.Length == 0 ? "全部" : snapshot.Filter.Group)).Append(",\r\n演示数据,")
             .Append(snapshot.Filter.IncludeSynthetic ? "包含" : "排除").Append(",\r\n计入消息,").Append(snapshot.IncludedMessages).Append(",\r\n未计入消息,").Append(snapshot.ExcludedMessages).Append(",\r\n");
+        output.Append("彩种,").Append(Escape(snapshot.Filter.Market.Length==0?"全部":snapshot.Filter.Market)).Append("\r\n玩法,").Append(Escape(snapshot.Filter.Play.Length==0?"全部":snapshot.Filter.Play)).Append("\r\n");
         return output.ToString();
     }
     public static string Money(decimal amount) => amount.ToString("0.##", CultureInfo.InvariantCulture);
@@ -83,5 +81,19 @@ public static class NumberBoardCsv
     {
         if (value.TrimStart().StartsWith('=') || value.TrimStart().StartsWith('+') || value.TrimStart().StartsWith('-') || value.TrimStart().StartsWith('@')) value = "'" + value;
         return "\"" + value.Replace("\"", "\"\"") + "\"";
+    }
+}
+
+public static class NumberBoardPolicy
+{
+    public static string? ExclusionReason(MessageRecord message)
+    {
+        return message.ExcludedFromReports ? "人工排除报告，原文保留"
+            : message.Current.SourceLabel?.StartsWith("待确认|",StringComparison.Ordinal)==true ? "彩种待确认，未计入"
+            : !message.Current.IsRecognized ? "未归类，未计入"
+            : message.Current.Items.Length == 0 ? "无号码金额，未计入"
+            : message.Current.Items.Length > NumberAmountParser.MaxItems || !NumberAmountParser.HasValidTargets(message.Current) ? "字段无效，未计入"
+            : message.ReviewStatus == ReviewStatus.Unreviewed && message.Current.Items.GroupBy(i => (i.Kind, int.Parse(i.Number, CultureInfo.InvariantCulture))).Any(g => g.Count() > 1)
+                ? "含重复号码，请确认后累计" : null;
     }
 }

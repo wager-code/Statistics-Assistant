@@ -5,7 +5,7 @@ public sealed record ReceptionStatus(ReceptionPhase Phase, string Detail, int Ac
     public string Title => Phase switch
     {
         ReceptionPhase.Diagnostic => "模拟验收 · 真实接收关闭",
-        ReceptionPhase.Disabled => "自动接收已关闭",
+        ReceptionPhase.Disabled => "接收暂时暂停",
         ReceptionPhase.NoGroups => "尚未开启监控群",
         ReceptionPhase.WaitingClient => "等待微信",
         ReceptionPhase.Connecting => "正在连接接收组件",

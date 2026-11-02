@@ -1,0 +1,67 @@
+namespace MessageAssistant.Core;
+
+public sealed record ParserConfiguration(string[] MacauAliases,string[] NewMacauAliases,bool Each=true,bool Slash=true,bool Buy=true,bool Tails=true,bool Mi=true)
+{
+ public static ParserConfiguration Default=>new(["澳门","奥门","门"],["新澳门","新奥","新澳"]);
+ public void Validate()
+ {
+  foreach(var list in new[]{MacauAliases,NewMacauAliases})
+   if(list is null||list.Length is <1 or >24||list.Any(x=>string.IsNullOrWhiteSpace(x)||x.Length>16||x.Any(c=>!char.IsLetter(c)))||list.Distinct(StringComparer.Ordinal).Count()!=list.Length)throw new ArgumentException("别名需为1–16个文字，每个彩种1–24项，不能重复。");
+  if(MacauAliases.Intersect(NewMacauAliases,StringComparer.Ordinal).Any())throw new ArgumentException("两个彩种不能使用相同别名。");
+ }
+}
+
+// Stable tags are carried in the existing persisted SourceLabel; raw text is never rewritten.
+public static class MessageClassification
+{
+ public static string Market(Recognition value)
+ {
+  string tag=value.SourceLabel??"";
+  if(tag.StartsWith("新澳门|",StringComparison.Ordinal))return "新澳门";
+  if(tag.StartsWith("澳门|",StringComparison.Ordinal)||tag is "门" or "门特")return "澳门";
+  // Legacy numeric records have no market tag. Apply the same default as new
+  // recognition without rewriting their original result or review history.
+  if(!tag.Contains('|')&&value.IsRecognized&&value.Items.Length>0&&NumberAmountParser.HasValidTargets(value))return "澳门";
+  return "待确认";
+ }
+ public static string Play(Recognition value)=>value.SourceLabel?.Split('|') is{Length:2} parts?parts[1]:value.Items.Length>0&&value.Items.All(x=>x.Kind==TargetKind.TailGroup)?"尾组":value.SourceLabel=="平特"?"平特":value.SourceLabel=="门特"?"特码":"未注明";
+ public static bool Matches(MessageRecord record,OverviewFilter filter)=>(filter.Market.Length==0||Market(record.Current)==filter.Market)&&(filter.Play.Length==0||Play(record.Current)==filter.Play);
+ public static Recognition Parse(string raw,ParserConfiguration config)
+ {
+  config.Validate();
+  if(string.IsNullOrWhiteSpace(raw)||raw.Length>NumberAmountParser.MaxInputLength)return NumberAmountParser.Parse(raw);
+  var parts=raw.Replace("\r\n","\n").Split(['\n',';','；'],StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
+  if(parts.Length>100)return Recognition.Unknown("消息段落过多，请人工核对。");
+  Recognition Part(string part)
+  {
+   string body=part.Trim(),market="",play="未注明";
+   foreach(var alias in config.NewMacauAliases.Select(x=>(Alias:x,Market:"新澳门")).Concat(config.MacauAliases.Select(x=>(Alias:x,Market:"澳门"))).OrderByDescending(x=>x.Alias.Length))
+   {
+    if(!body.StartsWith(alias.Alias,StringComparison.Ordinal))continue;
+    string rest=body[alias.Alias.Length..].TrimStart(' ',',','，',':','：');
+    if(rest.Length==0||!(char.IsDigit(rest[0])||rest.StartsWith("特码",StringComparison.Ordinal)||rest.StartsWith("平特",StringComparison.Ordinal)||rest.StartsWith("特",StringComparison.Ordinal)))continue;
+    market=alias.Market;body=rest;break;
+   }
+   foreach(string label in new[]{"特码","平特","特"})if(body.StartsWith(label,StringComparison.Ordinal)){play=label=="特"?"特码":label;body=body[label.Length..].TrimStart(' ',',','，',':','：');break;}
+   if(!config.Mi&&body.Contains('米')||!config.Tails&&body.Contains('尾')||!config.Slash&&body.Contains('/')||!config.Buy&&body.Contains('买')||!config.Each&&body.Contains('各')&&!body.Contains('尾'))return Recognition.Unknown("当前识别格式或单位已关闭，原文保留。");
+   var legacy=NumberAmountParser.Parse(part);
+   if(market.Length==0&&legacy.IsRecognized)return legacy with{SourceLabel="澳门|"+Play(legacy)};
+   var result=NumberAmountParser.Parse(body);
+   if(!result.IsRecognized)return Recognition.Unknown(result.Evidence) with{SourceLabel=market.Length>0?market+"|"+play:null};
+   if(result.Items.All(x=>x.Kind==TargetKind.TailGroup))play="尾组";
+   result=result with{SourceLabel=(market.Length>0?market:"澳门")+"|"+play};
+   return result;
+  }
+  var single=Part(raw);if(parts.Length<2)return single;
+  // Classify complete segments before accepting a whole-message parse, so a
+  // leading market cannot silently carry over to a later unmarked segment.
+  var results=parts.Select(Part).ToList();
+  if(results.Any(x=>!x.IsRecognized))return single.IsRecognized?single:Recognition.Unknown("有片段未完整识别，整条保留且不累计任何片段。");
+  if(results.Count==1)return results[0];
+  if(results.Count==0)return Recognition.Unknown("没有可识别的文字。");
+  if(results.Select(x=>x.SourceLabel).Distinct(StringComparer.Ordinal).Count()!=1)return Recognition.Unknown("同条消息的彩种或玩法不同，请分别核对各段；未累计任何片段。");
+  // Preserve each original item, including tail kinds and repeated targets. Policy controls admission.
+  var items=results.SelectMany(x=>x.Items).ToArray();if(items.Length>NumberAmountParser.MaxItems)return Recognition.Unknown("合计超过500项。");
+  return results[0] with{Items=items,Evidence=string.Join("\n",results.Select(x=>x.Evidence)),Warnings=results.SelectMany(x=>x.Warnings).Distinct().ToArray()};
+ }
+}

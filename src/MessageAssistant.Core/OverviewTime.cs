@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace MessageAssistant.Core;
 
-public enum OverviewPeriod { Today, Yesterday, Last7Days, ThisMonth, Last30Days, PreviousMonth, SingleDate, Custom, AllTime }
+public enum OverviewPeriod { Today, Yesterday, Last7Days, ThisMonth, Last30Days, PreviousMonth, SingleDate, Custom, AllTime, ThisWeek, PreviousWeek, SelectedWeek, SelectedMonth }
 public sealed record TimeWindow(DateTimeOffset From, DateTimeOffset Until)
 {
     public bool Contains(DateTimeOffset instant) => instant >= From && instant < Until;
@@ -19,6 +19,17 @@ public static class OverviewTime
         return new DateTimeOffset(date, Zone.GetUtcOffset(date));
     }
     public static TimeWindow Day(DateTime date) => new(Local(date.Date), Local(date.Date.AddDays(1)));
+    public static TimeWindow Week(DateTime date)
+    {
+        // Natural weeks run Monday 00:00 through the following Monday, exclusive.
+        var monday = date.Date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+        return new(Local(monday), Local(monday.AddDays(7)));
+    }
+    public static TimeWindow Month(DateTime date)
+    {
+        var first = new DateTime(date.Year, date.Month, 1);
+        return new(Local(first), Local(first.AddMonths(1)));
+    }
     public static TimeWindow Custom(DateTime startDate, TimeSpan startTime, DateTime endDate, TimeSpan endTime)
     {
         if (startTime < TimeSpan.Zero || startTime >= TimeSpan.FromDays(1) || endTime < TimeSpan.Zero || endTime >= TimeSpan.FromDays(1))
@@ -40,6 +51,10 @@ public static class OverviewTime
             OverviewPeriod.Yesterday => Day(today.AddDays(-1)),
             OverviewPeriod.Last7Days => new(Local(today.AddDays(-6)), Local(today.AddDays(1))),
             OverviewPeriod.Last30Days => new(Local(today.AddDays(-29)), Local(today.AddDays(1))),
+            OverviewPeriod.ThisWeek => Week(today),
+            OverviewPeriod.PreviousWeek => Week(today.AddDays(-7)),
+            OverviewPeriod.SelectedWeek => Week(selectedDate ?? throw new ArgumentException("请选择所需周中的一天。")),
+            OverviewPeriod.SelectedMonth => Month(selectedDate ?? throw new ArgumentException("请选择所需月份中的一天。")),
             OverviewPeriod.ThisMonth => new(Local(month), Local(month.AddMonths(1))),
             OverviewPeriod.PreviousMonth => new(Local(month.AddMonths(-1)), Local(month)),
             OverviewPeriod.SingleDate => Day(selectedDate ?? today),

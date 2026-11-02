@@ -2,7 +2,7 @@
  <Border Background="White" BorderBrush="#E4EBE6" BorderThickness="1" CornerRadius="16" Padding="20"><StackPanel Spacing="14">
   <TextBlock Text="群接收验收 · 正文与消息身份" FontSize="20" FontWeight="SemiBold"/>
   <TextBlock Text="核对同文消息、免打扰和历史回看。只读取下方测试群，文字保存在本页内存；尚未接入数据库和金额总览。" TextWrapping="Wrap" Foreground="#52665B"/>
-  <TextBox Header="已绑定的测试群ID" Text="56905722795@chatroom" IsReadOnly="True"/>
+  <TextBox Header="已绑定的测试群ID" Text="10000000000@chatroom" IsReadOnly="True"/>
   <CheckBox x:Name="ConsentBox" Content="我确认这是我的测试群，授权本轮读取新文字并核对消息ID和时间。" Unchecked="ConsentUnchecked"/>
   <StackPanel Orientation="Horizontal" Spacing="10">
    <Button x:Name="StartButton" Content="开始5分钟验收" Click="StartClick" MinHeight="44"/>

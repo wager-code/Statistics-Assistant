@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using MessageAssistant.Core;
 using MessageAssistant.Storage;
+using MessageAssistant.Receiving;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage;
@@ -13,33 +14,47 @@ public sealed partial class MainWindow : Window
 {
     private readonly MessageStore? _store;
     private readonly MessageService? _service;
+    private readonly Func<bool> _accountGrant;
+    private readonly IWeChatProcessLocator _clientLocator;
     private bool _initialized, _demoLoading;
     private MessageOrigin _inputOrigin = MessageOrigin.ManualInput;
     private string _page = "overview";
     private string? _selectedId, _lastSavedId, _ruleId;
+    private int? _selectedRevision;
     private string _editorCategory = "", _editorNumbers = "", _editorAmount = "";
     private string? _syntheticText, _previewContext;
     private int _editorKind;
     private IReadOnlyList<MessageRecord> _shown = [];
 
-    public MainWindow(string? dataDirectory, string? startupError = null,bool enableLiveReceiver=true)
+    public MainWindow(string? dataDirectory, string? startupError = null,bool enableLiveReceiver=true,string? accountDatabasePath=null,Func<bool>? accountGuard=null,AccountKey? accountKey=null,IWeChatProcessLocator? clientLocator=null)
     {
+        _accountGrant=accountGuard??(()=>!enableLiveReceiver);
+        _clientLocator=clientLocator??new WeChatProcessLocator();
         if (dataDirectory is not null)
         {
-            _store = new MessageStore(Path.Combine(dataDirectory, "messages.db"));
+            string database=accountDatabasePath??Path.Combine(dataDirectory,"messages.db");
+            if(!string.Equals(Path.GetDirectoryName(Path.GetFullPath(database)),Path.GetFullPath(dataDirectory).TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("账号数据库必须位于当前数据目录。");
+            _store = new MessageStore(database,accountKey);
             _service = new MessageService(_store);
         }
         InitializeComponent();
-        Title = "消息识别助手 · 群接收待验收 V0.9";
-        Closed += (_,_) => {ReceivePage.Shutdown();MonitorPage.Shutdown();};
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1380, 950));
+        MonitorPage.SetClientLocator(_clientLocator);
+        Title = "统计助手";
+        Closed += (_,_) => {messageFilterTimer.Stop();ReceivePage.Shutdown();MonitorPage.Shutdown();AuditPage.Shutdown();};
+        AuditPage.Changed += () => { UpdateCounts(); };
+        AuditPage.OpenRecord += (message,filter) => OpenOverviewRecords("all",filter,message);
+        AuditPage.ExportRequested += (snapshot,extension) => _ = ExportAuditAsync(snapshot,extension);
+        MonitorPage.DiagnosticsRequested += () => SelectPage("receive");
+        MonitorPage.OpenRecords += target=>OpenOverviewRecords("all",new(null,"会话："+target.Heading,target.TargetId));
+        Root.Loaded+=SetInitialWindowBounds;
         _initialized = true;
         DispatcherQueue.TryEnqueue(ApplyAdaptiveLayout);
         DatabasePathText.Text = "当前数据库：" + (_store?.DatabasePath ?? "无法打开");
         InitializeOverview();
-        if (_store is not null) {MonitorPage.Configure(_store); UpdateCounts(); RefreshRules(); ShowPage("overview"); }
+        if (_store is not null) {MonitorPage.SetAccountGuard(_accountGrant);MonitorPage.Configure(_store); UpdateCounts(); RefreshRules(); ShowPage("overview"); }
         if (startupError is not null) Show(startupError, true);
-        InitializeGroupReception(enableLiveReceiver);
+        InitializeAlerts();
+        InitializeGroupReception(enableLiveReceiver&&accountDatabasePath!=null&&accountGuard!=null&&accountKey!=null);
     }
     private MessageStore Store => _store ?? throw new InvalidOperationException("数据库未打开，请将完整程序文件夹放到可写目录后重启。");
     private MessageService Service => _service ?? throw new InvalidOperationException("识别服务未初始化。");
@@ -53,32 +68,65 @@ public sealed partial class MainWindow : Window
         try { action(); }
         catch (Exception ex) { Show(ex is ArgumentException or InvalidOperationException ? ex.Message : $"操作失败（0x{ex.HResult:X8}）；请检查数据目录权限或可用空间。", true); }
     }
+    private bool _selectingPage;
+    private static string WorkspaceRoot(string page)=>page is "recognized" or "unknown" or "audit"?"messages":page is "parser" or "rules" or "data" or "alerts" or "receive" or "settings"?"settings":page=="input"?"overview":page;
     private void NavigationChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_initialized || Navigation.SelectedItem is not ListBoxItem item) return;
-        ShowPage(item.Tag?.ToString() ?? "overview");
+        if (!_initialized || _selectingPage || Navigation.SelectedItem is not ListBoxItem item) return;
+        string root=item.Tag?.ToString()??"overview";
+        // WinUI can deliver SelectionChanged after SelectPage has released its
+        // synchronous guard. Keep the chosen child route in that same workspace.
+        if(root==WorkspaceRoot(_page))return;
+        ShowPage(root);
     }
     private void SelectPage(string page)
     {
-        var item = Navigation.Items.OfType<ListBoxItem>().Single(i => i.Tag?.ToString() == page);
-        if (ReferenceEquals(Navigation.SelectedItem, item)) ShowPage(page);
-        else Navigation.SelectedItem = item;
+        page=page=="settings"?"parser":page;
+        string root=WorkspaceRoot(page);
+        var item=Navigation.Items.OfType<ListBoxItem>().Single(i=>i.Tag?.ToString()==root);
+        _selectingPage=true;try{Navigation.SelectedItem=item;}finally{_selectingPage=false;}
+        ShowPage(page);
     }
+    private void WorkspaceRouteClick(object sender,RoutedEventArgs e){if(sender is FrameworkElement element && element.Tag is string route)SelectPage(route);}
     private void ShowPage(string page)
     {
         if (_page != page) Notice.IsOpen = false;
-        _page = page;
+        _page = page=="settings"?"parser":page;
+        MessageWorkspace.Visibility=IsMessagePage||_page=="audit"?Visibility.Visible:Visibility.Collapsed;
+        SettingsWorkspace.Visibility=_page is "parser" or "alerts" or "rules" or "data" or "receive"?Visibility.Visible:Visibility.Collapsed;
+        SettingsNavigationMenu.Visibility=_page is "parser" or "alerts" or "rules" or "data" or "receive"?Visibility.Visible:Visibility.Collapsed;
+        ParserPage.Visibility=_page=="parser"?Visibility.Visible:Visibility.Collapsed;ParserSettingsTab.IsChecked=_page=="parser";
+        AllMessagesTab.IsChecked=_page=="messages";RecognizedMessagesTab.IsChecked=_page=="recognized";UnknownMessagesTab.IsChecked=_page=="unknown";AuditMessagesTab.IsChecked=_page=="audit";
+        AlertSettingsTab.IsChecked=_page=="alerts";DataSettingsTab.IsChecked=_page=="data";RuleSettingsTab.IsChecked=_page=="rules";ReceiveSettingsTab.IsChecked=_page=="receive";
         OverviewPage.Visibility = _page == "overview" ? Visibility.Visible : Visibility.Collapsed;
-        GlobalStatsStrip.Visibility = _page == "overview" ? Visibility.Collapsed : Visibility.Visible;
+        GlobalStatsStrip.Visibility = Visibility.Collapsed;
+        MessageCounts.Visibility=Visibility.Collapsed;CaptureCounts.Visibility=IsMessagePage?Visibility.Collapsed:Visibility.Visible;
+        PageSubtitle.Visibility=_page=="monitors"?Visibility.Visible:Visibility.Collapsed;
+        SidebarBrand.Visibility=Visibility.Visible;
+        MainContentRegion.Background=new Microsoft.UI.Xaml.Media.SolidColorBrush(IsMessagePage?Microsoft.UI.Colors.White:Microsoft.UI.ColorHelper.FromArgb(255,245,247,246));
+        foreach(var nav in Navigation.Items.OfType<ListBoxItem>())
+        {
+            bool chosen=ReferenceEquals(nav,Navigation.SelectedItem);
+            nav.Foreground=new Microsoft.UI.Xaml.Media.SolidColorBrush(chosen?Microsoft.UI.ColorHelper.FromArgb(255,0,134,93):Microsoft.UI.ColorHelper.FromArgb(255,17,24,39));
+            if(nav.Content is StackPanel stack)foreach(var label in stack.Children.OfType<TextBlock>()){label.Foreground=nav.Foreground;label.FontWeight=chosen?Microsoft.UI.Text.FontWeights.SemiBold:Microsoft.UI.Text.FontWeights.Normal;}
+        }
+        ApplyAdaptiveLayout();
         InputPage.Visibility = _page == "input" ? Visibility.Visible : Visibility.Collapsed;
         ReviewPage.Visibility = IsMessagePage ? Visibility.Visible : Visibility.Collapsed;
         RulesPage.Visibility = _page == "rules" ? Visibility.Visible : Visibility.Collapsed;
         DataPage.Visibility = _page == "data" ? Visibility.Visible : Visibility.Collapsed;
         ReceivePage.Visibility = _page == "receive" ? Visibility.Visible : Visibility.Collapsed;
         MonitorPage.Visibility = _page == "monitors" ? Visibility.Visible : Visibility.Collapsed;
-        if(_page=="monitors"){GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="群聊与私聊监控";PageSubtitle.Text="获取群目录，分别配置群聊和指定用户的私聊。";return;}
-        if (_page=="receive") { GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="接收验证";PageSubtitle.Text="原生自检、来源标记与人工抽查；真实接入尚待验证。";return; }
-        PageTitle.Text = _page switch { "overview" => "消息总览", "messages" => "消息中心", "recognized" => "已识别消息", "unknown" => "未归类消息", "rules" => "分类规则", "data" => "本地数据", _ => "输入识别" };
+        WeChatAccountsPage.Visibility=_page=="accounts"?Visibility.Visible:Visibility.Collapsed;
+        AuditPage.Visibility = _page == "audit" ? Visibility.Visible : Visibility.Collapsed;
+        AlertPage.Visibility=_page=="alerts"?Visibility.Visible:Visibility.Collapsed;
+        if(_page=="accounts"){PageTitle.Text="微信账号";return;}
+        if(_page=="parser"){PageTitle.Text="解析设置";if(_store!=null)ParserPage.Configure(Store);return;}
+        if(_page=="alerts"){GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="设置";PageSubtitle.Text="按规则提醒，静音仍保留记录。";AlertPage.Refresh();return;}
+        if (_page=="audit") { GlobalStatsStrip.Visibility=Visibility.Collapsed; PageTitle.Text="消息核对"; PageSubtitle.Text="区分机器识别、人工复核与报告状态，保留原始依据。"; if(_store is not null)AuditPage.Configure(Store,_overviewSnapshot?.Filter ?? new(OverviewTime.Day(OverviewTime.LocalNow.Date),"今天")); return; }
+        if(_page=="monitors"){MonitorPage.RefreshSavedList();GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="监控名单";PageSubtitle.Text="仅接收已开启对象的新消息。";return;}
+        if (_page=="receive") { GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="高级接收诊断";PageSubtitle.Text="实验和故障排查工具，日常接收无需操作。";return; }
+        PageTitle.Text = _page switch { "overview" => "统计总览", "messages" => "消息记录", "recognized" => "消息记录", "unknown" => "消息记录", "rules" => "分类规则", "data" => "本地数据", _ => "输入识别" };
         PageSubtitle.Text = _page switch
         {
             "overview" => "按时间查看已保存消息、分类与复核状态。",
@@ -96,7 +144,7 @@ public sealed partial class MainWindow : Window
     private void NavigateTo(MessageRecord message)
     {
         SearchBox.Text = "";
-        if (!message.GroupName.Contains(GroupSearchBox.Text, StringComparison.OrdinalIgnoreCase)) GroupSearchBox.Text = "";
+        if (!ConversationFilter.Matches(message.GroupName,message.NativeIdentity?.RoomId,GroupSearchBox.Text)) GroupSearchBox.Text = "";
         if ((_reviewWindow is not null && !_reviewWindow.Contains(message.CreatedAt)) || (!_reviewIncludeSynthetic && message.Origin == MessageOrigin.Synthetic)) ResetReviewScope();
         if (message.ReviewStatus != ReviewStatus.Unreviewed) _reviewPendingOnly = false;
         _selectedId = message.Id;
@@ -126,7 +174,7 @@ public sealed partial class MainWindow : Window
     }
     private void DisplayPreview(Recognition result)
     {
-        PreviewCategory.Text = result.Summary + (result.SourceLabel is null ? "" : " · " + result.SourceLabel);
+        PreviewCategory.Text = result.Summary + (result.Items.Length == 0 ? "" : " · " + MessageClassification.Market(result));
         PreviewEvidence.Text = $"方式：{MethodName(result.Method)}\n{result.Evidence}";
         PreviewWarnings.Text = string.Join("\n", result.Warnings);
         PreviewItems.ItemsSource = result.Items;
@@ -190,24 +238,24 @@ public sealed partial class MainWindow : Window
         GlobalTotalLabel.Text = IsMessagePage && (_reviewScopeName is not null || GroupSearchBox.Text.Length > 0 || SearchBox.Text.Length > 0) ? "范围内消息" : "全部消息";
         TotalCount.Text = counts.Total.ToString(); RecognizedCount.Text = counts.Recognized.ToString();
         UnknownCount.Text = counts.Unclassified.ToString(); PendingCount.Text = counts.PendingReview.ToString();
+        MessageCounts.Text=$"共 {counts.Total} 条 · 已识别 {counts.Recognized} · 待处理 {counts.Unclassified}";
     }
     private void RefreshMessages(string? preferred = null)
     {
         preferred ??= _selectedId;
-        bool? recognized = _page == "recognized" ? true : _page == "unknown" ? false : null;
-        _shown = Store.Query(recognized, SearchBox.Text, GroupSearchBox.Text, window: _reviewWindow, includeSynthetic: _reviewIncludeSynthetic, pendingOnly: _reviewPendingOnly);
-        MessageList.ItemsSource = _shown;
-        ListCaption.Text = $"当前筛选显示 {_shown.Count} 条（最多显示最近 500 条；导出包含全部记录）";
-        var selected = _shown.FirstOrDefault(m => m.Id == preferred) ?? _shown.FirstOrDefault();
-        MessageList.SelectedItem = selected;
-        if (selected is null) ClearInspector();
+        var filter=MessageFilter();
+        var rows=Store.Query(query:SearchBox.Text,group:GroupSearchBox.Text,limit:-1,window:_reviewWindow,includeSynthetic:_reviewIncludeSynthetic).Where(x=>MessageClassification.Matches(x,filter)).ToArray();
+        SyncMessageControls(rows);
+        _shown=rows.Where(x=>(_page!="recognized"||x.IsRecognized)&&(_page!="unknown"||!x.IsRecognized)&&(!_reviewPendingOnly||x.IsRecognized&&x.ReviewStatus==ReviewStatus.Unreviewed)).ToArray();
+        BindMessagePage(preferred);
         UpdateReviewScopeHint(); UpdateCounts();
     }
     private void ClearInspector()
     {
-        _selectedId = null; DetailTitle.Text = "当前列表没有消息"; DetailMetadata.Text = "先到输入测试保存一条消息，或调整筛选条件。";
-        DetailRaw.Text = DetailAutomatic.Text = DetailEvidence.Text = CorrectionCategory.Text = CorrectionNumbers.Text = CorrectionAmount.Text = ReviewNote.Text = "";
-        DetailItems.ItemsSource = null; HistoryText.Text = "尚无记录"; RememberCheck.IsChecked = false;
+        _selectedId = null; _selectedRevision=null; DetailTitle.Text = "当前列表没有消息"; DetailMetadata.Text = "先到输入测试保存一条消息，或调整筛选条件。";
+        DetailBody.Text = DetailSummary.Text = DetailRaw.Text = DetailAutomatic.Text = DetailEvidence.Text = CorrectionCategory.Text = CorrectionNumbers.Text = CorrectionAmount.Text = ReviewNote.Text = "";
+        DetailItems.ItemsSource = null; HistoryText.Text = "尚无记录"; RememberCheck.IsChecked = false;DetailContext.Text="";DetailStatusBadge.Visibility=Visibility.Collapsed;
+        EditSelectedButton.IsEnabled=DetailMoreButton.IsEnabled=ConfirmSelectionAction.IsEnabled=ReturnSelectionAction.IsEnabled=false;StructuredPane.Visibility=Visibility.Collapsed;CorrectionExpander.IsExpanded=ReviewDetailsExpander.IsExpanded=false;CorrectionExpander.Visibility=Visibility.Collapsed;ApplyAdaptiveLayout();
     }
     private void MessageSelected(object sender, SelectionChangedEventArgs e)
     {
@@ -216,12 +264,23 @@ public sealed partial class MainWindow : Window
     private void DisplayDetail(MessageRecord message)
     {
         _selectedId = message.Id;
-        DetailTitle.Text = message.Heading; DetailMetadata.Text = message.Metadata;
-        DetailRaw.Text = message.RawText;
+        _selectedRevision = message.Revision;
+        DetailTitle.Text = "消息详情"; DetailContext.Text=message.GroupName+" · "+message.ClockText;DetailMetadata.Text = message.Metadata + "\n" + message.SourceEvidence.Display;
+        DetailRaw.Text = message.RawText;DetailBody.Text=message.RecognitionText;
+        DetailStatusBadge.Visibility=Visibility.Visible;DetailStatusText.Text=NumberBoardPolicy.ExclusionReason(message) is null?"● 已计入统计":message.ExcludedFromReports?"未计入":"待处理";
+        DetailClassification.Text=$"彩种　　{message.ClassificationMarket}\n玩法　　{message.ClassificationPlay}";
+        DetailMarketValue.Text=message.ClassificationMarket;DetailPlayValue.Text=message.ClassificationPlay;DetailTotalAmount.Text=NumberBoardCsv.Money(message.Current.Items.Sum(x=>x.Amount))+"元";DetailSummary.Visibility=NumberBoardPolicy.ExclusionReason(message)is null?Visibility.Collapsed:Visibility.Visible;
+        if(NumberBoardPolicy.ExclusionReason(message) is null)DetailSummary.Text=message.Current.Items.All(x=>x.Kind==TargetKind.Number)?$"合计 {NumberBoardCsv.Money(message.Current.Items.Sum(x=>x.Amount))}元":message.Current.Items.All(x=>x.Kind==TargetKind.TailGroup)?$"尾组合计 {NumberBoardCsv.Money(message.Current.Items.Sum(x=>x.Amount))}元":"号码与尾组分别计入";
+        else DetailSummary.Text=message.ExcludedFromReports?"不参与金额累计":!message.IsRecognized?"未识别出明确的号码和金额":NumberBoardPolicy.ExclusionReason(message);
+        StructuredPane.Visibility=message.Current.Items.Length>0?Visibility.Visible:Visibility.Collapsed;
+        EditSelectedButton.IsEnabled=DetailMoreButton.IsEnabled=true;EditSelectedLabel.Text=message.IsRecognized?"修改结果":"补充识别结果";
+        ConfirmSelectionAction.IsEnabled=message.IsRecognized&&!message.IsHumanReviewed&&!message.ExcludedFromReports;ReturnSelectionAction.IsEnabled=message.IsRecognized;
+        CorrectionExpander.IsExpanded=ReviewDetailsExpander.IsExpanded=false;CorrectionExpander.Visibility=Visibility.Collapsed;
+        ApplyAdaptiveLayout();
         DetailAutomatic.Text = $"原自动结果：{message.Automatic.Summary} / {MethodName(message.Automatic.Method)}\n原自动字段：{ItemSummary(message.Automatic)}\n当前结果：{message.Current.Summary} / {message.ReviewLabel}";
         DetailEvidence.Text = message.Current.Evidence + (message.Current.Warnings.Length > 0 ? "\n" + string.Join("\n", message.Current.Warnings) : "");
         DetailItems.ItemsSource = message.Current.Items;
-        CorrectionCategory.Text = message.Current.Category ?? "";
+        CorrectionCategory.Text = message.Current.Category ?? "号码与单项金额";
         CorrectionNumbers.Text = string.Join(" ", message.Current.Items.Select(i => i.Number));
         CorrectionAmount.Text = message.Current.Items.FirstOrDefault()?.Amount.ToString("0.##", CultureInfo.InvariantCulture) ?? "";
         CorrectionKind.SelectedIndex = message.Current.Items.FirstOrDefault()?.Kind == TargetKind.TailGroup ? 1 : 0;
@@ -240,15 +299,17 @@ public sealed partial class MainWindow : Window
         if (status == ReviewStatus.Confirmed && (CorrectionCategory.Text != _editorCategory || CorrectionNumbers.Text != _editorNumbers || CorrectionAmount.Text != _editorAmount || CorrectionKind.SelectedIndex != _editorKind))
             throw new InvalidOperationException("你修改了字段，请点击“保存人工纠正”，避免确认未保存的内容。");
         var message = Service.Review(SelectedId, status, CorrectionCategory.Text, CorrectionNumbers.Text,
-            CorrectionAmount.Text, ReviewNote.Text, RememberCheck.IsChecked == true, CorrectionKind.SelectedIndex == 1 ? TargetKind.TailGroup : TargetKind.Number);
+            CorrectionAmount.Text, ReviewNote.Text, RememberCheck.IsChecked == true, CorrectionKind.SelectedIndex == 1 ? TargetKind.TailGroup : TargetKind.Number, expectedRevision:_selectedRevision);
         UpdateCounts(); NavigateTo(message);
         Show(status switch { ReviewStatus.Confirmed => "已标记为人工确认正确。", ReviewStatus.Corrected => "人工纠正已保存，原始文本和原自动结果仍保留。", _ => "已退回未归类，原文保留。" });
     }
+    private void CorrectionCollapsed(Expander sender,ExpanderCollapsedEventArgs args){if(!CorrectionExpander.IsExpanded)CorrectionExpander.Visibility=Visibility.Collapsed;}
+    private void EditSelectedClick(object sender,RoutedEventArgs e){if(_selectedId is null)return;CorrectionExpander.Visibility=Visibility.Visible;CorrectionExpander.IsExpanded=true;CorrectionNumbers.Focus(FocusState.Programmatic);}
     private void ConfirmClick(object sender, RoutedEventArgs e) => Run(() => ApplyReview(ReviewStatus.Confirmed));
     private void CorrectClick(object sender, RoutedEventArgs e) => Run(() => ApplyReview(ReviewStatus.Corrected));
     private void ReturnClick(object sender, RoutedEventArgs e) => Run(() => ApplyReview(ReviewStatus.Returned));
-    private void UndoClick(object sender, RoutedEventArgs e) => Run(() => { var message = Service.UndoReview(SelectedId); UpdateCounts(); NavigateTo(message); Show("已撤销复核，移除该条消息保存的经验，并按当前规则重新识别。"); });
-    private void ReclassifyClick(object sender, RoutedEventArgs e) => Run(() => { var message = Service.Reclassify(SelectedId); UpdateCounts(); NavigateTo(message); Show("已使用当前规则重新识别；结果仍待人工复核。"); });
+    private void UndoClick(object sender, RoutedEventArgs e) => Run(() => { var message = Service.UndoReview(SelectedId,_selectedRevision); UpdateCounts(); NavigateTo(message); Show("已撤销复核，移除该条消息保存的经验，并按当前规则重新识别。"); });
+    private void ReclassifyClick(object sender, RoutedEventArgs e) => Run(() => { var message = Service.Reclassify(SelectedId,_selectedRevision); UpdateCounts(); NavigateTo(message); Show("已使用当前规则重新识别；结果仍待人工复核。"); });
     private void FilterClick(object sender, RoutedEventArgs e) => Run(() => RefreshMessages());
     private void RandomReviewClick(object sender, RoutedEventArgs e) => Run(() =>
     {
@@ -263,15 +324,15 @@ public sealed partial class MainWindow : Window
     {
         if (RuleList.SelectedItem is not KeywordRule rule) return;
         _ruleId = rule.Id; RuleName.Text = rule.Name; RuleCategory.Text = rule.Category;
-        RuleTerms.Text = string.Join("\n", rule.Keywords); RuleGroup.Text = rule.GroupScope ?? ""; RuleEnabled.IsChecked = rule.Enabled;
+        RuleTerms.Text = string.Join("\n", rule.Keywords); RuleGroup.Text = rule.GroupScope ?? ""; RuleEnabled.IsChecked = rule.Enabled;RuleAlert.IsChecked=rule.AlertEnabled;
     }
     private void NewRuleClick(object sender, RoutedEventArgs e)
-    { _ruleId = null; RuleList.SelectedItem = null; RuleName.Text = RuleCategory.Text = RuleTerms.Text = RuleGroup.Text = ""; RuleEnabled.IsChecked = true; }
+    { _ruleId = null; RuleList.SelectedItem = null; RuleName.Text = RuleCategory.Text = RuleTerms.Text = RuleGroup.Text = ""; RuleEnabled.IsChecked = true;RuleAlert.IsChecked=false; }
     private void SaveRuleClick(object sender, RoutedEventArgs e) => Run(() =>
     {
         var terms = RuleTerms.Text.Split([',', '，', '\n', '\r', ';', '；'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToArray();
         var rule = new KeywordRule(_ruleId ?? Guid.NewGuid().ToString("N"), RuleName.Text.Trim(), RuleCategory.Text.Trim(), terms,
-            string.IsNullOrWhiteSpace(RuleGroup.Text) ? null : RuleGroup.Text.Trim(), RuleEnabled.IsChecked == true);
+            string.IsNullOrWhiteSpace(RuleGroup.Text) ? null : RuleGroup.Text.Trim(), RuleEnabled.IsChecked == true){AlertEnabled=RuleAlert.IsChecked==true};
         Store.SaveRule(rule); _ruleId = rule.Id; RefreshRules(); Show("规则已保存。历史消息不会自动改写；可选择未复核消息重新识别。");
     });
     private async void DeleteRuleClick(object sender, RoutedEventArgs e)
@@ -298,7 +359,7 @@ public sealed partial class MainWindow : Window
             var file = await Picker("消息识别记录", ".json", "JSON 消息记录").PickSaveFileAsync();
             if (file is null) return;
             var messages = Store.Query(limit: -1);
-            var export = new { Version = "0.9", ExportedAt = DateTimeOffset.Now, Messages = messages, ReviewHistory = messages.ToDictionary(m => m.Id, m => Store.History(m.Id)) };
+            var export = new { Version = "0.10", ExportedAt = DateTimeOffset.Now, Messages = messages, ReviewHistory = messages.ToDictionary(m => m.Id, m => Store.History(m.Id)) };
             await FileIO.WriteTextAsync(file, JsonSerializer.Serialize(export, AssistantJson.Options));
             Show($"已导出 {messages.Count} 条记录及其复核历史。导出文件包含原文，请自行保管。");
         }
@@ -330,7 +391,7 @@ public sealed partial class MainWindow : Window
         _demoLoading = false; _inputOrigin = MessageOrigin.Synthetic;
         _syntheticText = InputText.Text;
         PreviewClick(this, new RoutedEventArgs());
-        Check(PreviewCategory.Text == "号码与单项金额", "preview category");
+        Check(PreviewCategory.Text == "号码与单项金额 · 澳门", "preview category and default Macau");
         Check(((IEnumerable<NumberAmount>)PreviewItems.ItemsSource).All(i => i.Amount == 310m), "310 preserved");
         SubmitClick(this, new RoutedEventArgs());
         Check(Store.Stats().Recognized == 1 && Store.Stats().PendingReview == 1, "saved recognized");

@@ -1,0 +1,156 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="MessageAssistant.ParserWorkspace">
+ <UserControl.Resources>
+  <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#00865D" />
+  <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#007550" />
+  <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#006646" />
+ </UserControl.Resources>
+ <ScrollViewer VerticalScrollBarVisibility="Auto">
+  <StackPanel Spacing="16">
+   <StackPanel Orientation="Horizontal" Spacing="8">
+    <ToggleButton x:Name="AliasTab" Content="彩种别名" Tag="0" Click="TabClick" Style="{StaticResource ReferenceTab}" IsChecked="True" />
+    <ToggleButton x:Name="UnitTab" Content="金额单位" Tag="1" Click="TabClick" Style="{StaticResource ReferenceTab}" />
+    <ToggleButton x:Name="FormatTab" Content="识别格式" Tag="2" Click="TabClick" Style="{StaticResource ReferenceTab}" />
+   </StackPanel>
+   <Grid ColumnSpacing="16">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="1.2*" />
+     <ColumnDefinition />
+    </Grid.ColumnDefinitions>
+    <Border Background="White" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="6" Padding="18">
+     <StackPanel Spacing="18">
+      <StackPanel x:Name="AliasPanel" Spacing="14">
+       <TextBlock Text="彩种别名" FontSize="18" FontWeight="SemiBold" />
+       <Grid Padding="10" Background="#F1F4F6">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="110" />
+         <ColumnDefinition />
+         <ColumnDefinition Width="70" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="标准名称" />
+        <TextBlock Grid.Column="1" Text="对应写法" />
+        <TextBlock Grid.Column="2" Text="操作" />
+       </Grid>
+       <Grid Padding="10" ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="110" />
+         <ColumnDefinition />
+         <ColumnDefinition Width="70" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="新澳门" VerticalAlignment="Center" />
+        <TextBlock x:Name="NewAliasesText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" Visibility="Collapsed" />
+        <Button Grid.Column="2" Content="修改" Tag="新澳门" Click="EditAliasesClick" Foreground="#00865D" Background="White" BorderBrush="#00865D" />
+        <ItemsControl x:Name="NewAliasChips" Grid.Column="1" VerticalAlignment="Center">
+         <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+           <WrapGrid Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+         </ItemsControl.ItemsPanel>
+         <ItemsControl.ItemTemplate>
+          <DataTemplate>
+           <Border Background="#F7F9FB" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="4" Padding="6,4" Margin="0,0,5,4">
+            <TextBlock Text="{Binding}" FontSize="14" />
+           </Border>
+          </DataTemplate>
+         </ItemsControl.ItemTemplate>
+        </ItemsControl>
+       </Grid>
+       <Grid Padding="10" ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="110" />
+         <ColumnDefinition />
+         <ColumnDefinition Width="70" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="澳门" VerticalAlignment="Center" />
+        <TextBlock x:Name="MacauAliasesText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" Visibility="Collapsed" />
+        <Button Grid.Column="2" Content="修改" Tag="澳门" Click="EditAliasesClick" Foreground="#00865D" Background="White" BorderBrush="#00865D" />
+        <ItemsControl x:Name="MacauAliasChips" Grid.Column="1" VerticalAlignment="Center">
+         <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+           <WrapGrid Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+         </ItemsControl.ItemsPanel>
+         <ItemsControl.ItemTemplate>
+          <DataTemplate>
+           <Border Background="#F7F9FB" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="4" Padding="6,4" Margin="0,0,5,4">
+            <TextBlock Text="{Binding}" FontSize="14" />
+           </Border>
+          </DataTemplate>
+         </ItemsControl.ItemTemplate>
+        </ItemsControl>
+       </Grid>
+       <Button Content="添加别名" Click="AddAliasClick" HorizontalAlignment="Left" />
+       <TextBlock Text="精确识别长名称优先。" Foreground="#667085" FontSize="12" />
+      </StackPanel>
+      <StackPanel x:Name="UnitPanel" Spacing="16" Visibility="Collapsed">
+       <TextBlock Text="金额单位对应" FontSize="18" FontWeight="SemiBold" />
+       <Grid Padding="10" Background="#F1F4F6">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition />
+         <ColumnDefinition />
+         <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="原文单位" />
+        <TextBlock Grid.Column="1" Text="统计单位" />
+        <TextBlock Grid.Column="2" Text="操作" />
+       </Grid>
+       <Grid Padding="10">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition />
+         <ColumnDefinition />
+         <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="米" />
+        <TextBlock Grid.Column="1" Text="元" />
+        <Button Grid.Column="2" Content="修改" Click="EditUnitClick" HorizontalAlignment="Left" Foreground="#00865D" />
+       </Grid>
+       <Grid Padding="10">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition />
+         <ColumnDefinition />
+         <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="元" />
+        <TextBlock Grid.Column="1" Text="元" />
+        <TextBlock Grid.Column="2" Text="固定" Foreground="#667085" />
+       </Grid>
+       <TextBlock Text="1米按1元记录，仅统一文字单位。" TextWrapping="Wrap" Foreground="#667085" />
+       <CheckBox x:Name="MiEnabled" Content="识别“米”作为金额单位" IsChecked="True" />
+       <TextBlock Text="显示单位：元    金额精度：最多2位小数" Foreground="#667085" FontSize="12" />
+      </StackPanel>
+      <StackPanel x:Name="FormatPanel" Spacing="16" Visibility="Collapsed">
+       <TextBlock Text="支持的识别格式" FontSize="18" FontWeight="SemiBold" />
+       <CheckBox x:Name="EachEnabled" Content="号码与单项金额　例如：07.19各20米" IsChecked="True" />
+       <CheckBox x:Name="SlashEnabled" Content="斜杠格式　　　　例如：49/20" IsChecked="True" />
+       <CheckBox x:Name="BuyEnabled" Content="购买表达　　　　例如：19号买5元" IsChecked="True" />
+       <CheckBox x:Name="TailEnabled" Content="尾数组　　　　　例如：1-2尾各500" IsChecked="True" />
+       <TextBlock Text="识别边界" FontSize="18" FontWeight="SemiBold" />
+       <TextBlock Text="号码范围：01–49" />
+       <TextBlock Text="未写彩种：默认澳门" />
+       <TextBlock Text="不按群或上一条消息推断彩种。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="10">
+       <Button Content="保存规则" Click="SaveClick" Style="{StaticResource AccentButtonStyle}" />
+       <Button Content="取消修改" Click="CancelClick" />
+      </StackPanel>
+      <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="#667085" FontSize="12" />
+     </StackPanel>
+    </Border>
+    <Border Grid.Column="1" Background="White" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="6" Padding="18">
+     <StackPanel Spacing="16">
+      <TextBlock Text="试一条消息" FontSize="18" FontWeight="SemiBold" />
+      <TextBox x:Name="TestText" Header="测试文本" PlaceholderText="例如：新澳 07.19各20米" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxLength="32768" />
+      <Button Content="测试识别" Click="TestClick" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left" />
+      <Border Background="#E7F7EF" CornerRadius="5" Padding="16">
+       <StackPanel Spacing="12">
+        <TextBlock Text="识别结果" FontWeight="SemiBold" />
+        <TextBlock x:Name="TestResult" Text="输入文本后点击测试识别" TextWrapping="Wrap" FontSize="15" IsTextSelectionEnabled="True" />
+       </StackPanel>
+      </Border>
+      <TextBlock Text="测试内容不进入正式统计。" Foreground="#667085" FontSize="12" />
+      <TextBlock Text="保存后用于新消息，历史不自动改写。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />
+     </StackPanel>
+    </Border>
+   </Grid>
+  </StackPanel>
+ </ScrollViewer>
+</UserControl>

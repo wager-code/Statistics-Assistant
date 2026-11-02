@@ -1,169 +1,1298 @@
-<Window x:Class="MessageAssistant.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:MessageAssistant">
- <Grid x:Name="Root" RequestedTheme="Light" Background="#F6F8F6" SizeChanged="RootSizeChanged">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:local="using:MessageAssistant" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="MessageAssistant.MainWindow">
+ <Grid x:Name="Root" RequestedTheme="Light" Background="#F5F7F6" SizeChanged="RootSizeChanged">
   <Grid.Resources>
-   <Style TargetType="Button"><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="14,10"/><Setter Property="FontSize" Value="14"/></Style>
-   <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#253B31"/><Setter Property="FontSize" Value="14"/></Style>
-   <Style TargetType="TextBox"><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="12,10"/><Setter Property="FontSize" Value="14"/></Style>
-   <Style TargetType="ComboBox"><Setter Property="CornerRadius" Value="8"/><Setter Property="MinHeight" Value="40"/></Style>
-   <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="White"/><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="22"/><Setter Property="BorderBrush" Value="#E4EBE6"/><Setter Property="BorderThickness" Value="1"/></Style>
-   <DataTemplate x:Key="ResultRow"><Border BorderBrush="#E8EEE9" BorderThickness="0,0,0,1" Padding="4,11"><Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="{Binding TargetDisplay}" FontWeight="SemiBold" FontSize="17"/><TextBlock Grid.Column="1" Text="{Binding AmountDisplay}" HorizontalAlignment="Right" Foreground="#167653" FontWeight="SemiBold" FontSize="15"/></Grid></Border></DataTemplate>
-   <DataTemplate x:Key="MessageTemplate"><StackPanel Spacing="7" Padding="5,12" HorizontalAlignment="Left"><TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" FontSize="14"/><TextBlock Text="{Binding Preview}" TextWrapping="Wrap" MaxLines="3" Foreground="#52665B" FontSize="13"/><TextBlock Text="{Binding Metadata}" FontSize="11" Foreground="#5D7365" TextWrapping="Wrap"/></StackPanel></DataTemplate>
-   <DataTemplate x:Key="BatchTemplate"><Border Background="#F6F9F7" CornerRadius="10" Padding="14" Margin="0,0,0,10"><StackPanel Spacing="7"><TextBlock Text="{Binding Heading}" FontWeight="SemiBold"/><TextBlock Text="{Binding RawText}" FontSize="12" Foreground="#697D70" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><TextBlock Text="{Binding Fields}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><TextBlock Text="{Binding Notes}" FontSize="12" Foreground="#A46B20" TextWrapping="Wrap"/></StackPanel></Border></DataTemplate>
-   <DataTemplate x:Key="OverviewCountTemplate"><Border BorderBrush="#E8EEE9" BorderThickness="0,0,0,1" Padding="0,10"><Grid ColumnSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontSize="13"/><TextBlock Grid.Column="1" Text="{Binding Count}" Foreground="#178462" FontWeight="SemiBold" FontSize="15"/></Grid></Border></DataTemplate>
-  </Grid.Resources>
-  <Grid.ColumnDefinitions><ColumnDefinition Width="216"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <Border Background="#FFFFFF" BorderBrush="#E4EBE6" BorderThickness="0,0,1,0">
-   <Grid Padding="18,28,18,20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <StackPanel Orientation="Horizontal" Spacing="11" Margin="6,0,0,34"><Border Width="38" Height="38" Background="#178462" CornerRadius="11"><SymbolIcon Symbol="Message" Foreground="White" Width="20"/></Border><StackPanel Spacing="2" VerticalAlignment="Center"><TextBlock Text="消息助手" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="REVIEW WORKSPACE" FontSize="9" Foreground="#5D7365"/></StackPanel></StackPanel>
-    <TextBlock Grid.Row="1" Text="工作空间" Margin="14,0,0,10" Foreground="#5D7365" FontSize="11"/>
-    <ListBox x:Name="Navigation" Grid.Row="2" SelectionChanged="NavigationChanged" SelectedIndex="0" Background="Transparent" BorderThickness="0">
-     <ListBoxItem Tag="overview" Padding="13,13" Margin="0,3" CornerRadius="9"><StackPanel Orientation="Horizontal" Spacing="13"><SymbolIcon Symbol="Home" Width="18"/><TextBlock Text="总览"/></StackPanel></ListBoxItem>
-     <ListBoxItem Tag="monitors" Padding="13,13" Margin="0,3" CornerRadius="9"><StackPanel Orientation="Horizontal" Spacing="13"><SymbolIcon Symbol="Contact" Width="18"/><TextBlock Text="群聊与私聊"/></StackPanel></ListBoxItem>
-     <ListBoxItem Tag="input" Padding="13,13" Margin="0,3" CornerRadius="9"><StackPanel Orientation="Horizontal" Spacing="13"><SymbolIcon Symbol="Edit" Width="18"/><TextBlock Text="输入识别"/></StackPanel></ListBoxItem>
-     <ListBoxItem Tag="receive" Padding="13,13" Margin="0,3" CornerRadius="9"><StackPanel Orientation="Horizontal" Spacing="13"><SymbolIcon Symbol="Sync" Width="18"/><TextBlock Text="接收验证"/></StackPanel></ListBoxItem>
-     <ListBoxItem Tag="messages" Padding="13,13" Margin="0,3" CornerRadius="9"><StackPanel Orientation="Horizontal" Spacing="13"><SymbolIcon Symbol="List" Width="18"/><TextBlock Text="消息中心"/></StackPanel></ListBoxItem>
-     <ListBoxItem Tag="recognized" Padding="13,13" Margin="0,3" CornerRadius="9"><StackPanel Orientation="Horizontal" Spacing="13"><SymbolIcon Symbol="Accept" Width="18"/><TextBlock Text="已识别消息"/></StackPanel></ListBoxItem>
-     <ListBoxItem Tag="unknown" Padding="13,13" Margin="0,3" CornerRadius="9"><StackPanel Orientation="Horizontal" Spacing="13"><SymbolIcon Symbol="Help" Width="18"/><TextBlock Text="未归类消息"/></StackPanel></ListBoxItem>
-     <ListBoxItem Tag="rules" Padding="13,13" Margin="0,3" CornerRadius="9"><StackPanel Orientation="Horizontal" Spacing="13"><SymbolIcon Symbol="Filter" Width="18"/><TextBlock Text="分类规则"/></StackPanel></ListBoxItem>
-     <ListBoxItem Tag="data" Padding="13,13" Margin="0,3" CornerRadius="9"><StackPanel Orientation="Horizontal" Spacing="13"><SymbolIcon Symbol="Save" Width="18"/><TextBlock Text="本地数据"/></StackPanel></ListBoxItem>
-    </ListBox>
-    <Border Grid.Row="3" Background="#F2F7F3" CornerRadius="11" Padding="13"><StackPanel Spacing="7"><StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="6" Height="6" Fill="#178462"/><TextBlock Text="群接收试运行" FontSize="12" FontWeight="SemiBold"/></StackPanel><TextBlock Text="原文保留 · 人工复核" FontSize="11" Foreground="#5D7365"/><TextBlock Text="完整性待验收" FontSize="11" Foreground="#5D7365"/></StackPanel></Border>
-   </Grid>
-  </Border>
-  <Grid Grid.Column="1" Margin="28,25,28,18" RowSpacing="20">
-   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Spacing="7"><TextBlock Text="工作台 / 消息管理" FontSize="11" Foreground="#5D7365"/><TextBlock x:Name="PageTitle" Text="输入识别" FontSize="28" FontWeight="SemiBold"/><TextBlock x:Name="PageSubtitle" Text="粘贴消息，核对每一项识别结果。" FontSize="13" Foreground="#5D7365"/></StackPanel><Border Grid.Column="1" Background="White" BorderBrush="#E4EBE6" BorderThickness="1" CornerRadius="18" Padding="13,8" VerticalAlignment="Top"><StackPanel Orientation="Horizontal" Spacing="7"><Ellipse Width="6" Height="6" Fill="#178462"/><TextBlock Text="本地保存" Foreground="#52735E" FontSize="11"/><TextBlock Text="V0.9" Foreground="#5D7365" FontSize="11"/></StackPanel></Border></Grid>
-   <StackPanel Grid.Row="1" Spacing="10">
-   <Border Background="White" BorderBrush="#E4EBE6" BorderThickness="1" CornerRadius="12" Padding="16,12"><Grid ColumnSpacing="14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Spacing="4"><TextBlock x:Name="CaptureTitle" Text="等待接收状态" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite"/><TextBlock x:Name="CaptureDetail" TextWrapping="Wrap" FontSize="12" Foreground="#52665B"/><TextBlock x:Name="CaptureCounts" TextWrapping="Wrap" FontSize="12" Foreground="#52665B"/></StackPanel><Button x:Name="CaptureRetryButton" Grid.Column="1" Content="重试连接" Click="RetryCaptureClick" IsEnabled="False" VerticalAlignment="Center"/></Grid></Border>
-   <Border x:Name="GlobalStatsStrip" Background="#FFFFFF" BorderBrush="#E4EBE6" BorderThickness="1" CornerRadius="12" Padding="18,12"><Grid ColumnSpacing="22"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"><TextBlock x:Name="TotalCount" Text="0" FontSize="23" FontWeight="SemiBold"/><TextBlock x:Name="GlobalTotalLabel" Text="全部消息" FontSize="12" Foreground="#5D7365" VerticalAlignment="Center"/></StackPanel>
-    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"><TextBlock x:Name="RecognizedCount" Text="0" FontSize="23" FontWeight="SemiBold" Foreground="#178462"/><TextBlock Text="已识别" FontSize="12" Foreground="#5D7365" VerticalAlignment="Center"/></StackPanel>
-    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"><TextBlock x:Name="UnknownCount" Text="0" FontSize="23" FontWeight="SemiBold" Foreground="#B27B31"/><TextBlock Text="未归类" FontSize="12" Foreground="#5D7365" VerticalAlignment="Center"/></StackPanel>
-    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"><TextBlock x:Name="PendingCount" Text="0" FontSize="23" FontWeight="SemiBold"/><TextBlock Text="等待复核" FontSize="12" Foreground="#5D7365" VerticalAlignment="Center"/></StackPanel>
-   </Grid></Border>
-   </StackPanel>
-   <ScrollViewer x:Name="OverviewPage" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="18">
-     <StackPanel Spacing="8" MaxWidth="900" HorizontalAlignment="Stretch">
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="BoardScopeText" TextWrapping="Wrap" Text="今天 · 全部群组" FontSize="12" Foreground="#666666" VerticalAlignment="Center"/><Button Grid.Column="1" Content="保存金额 CSV" Click="BoardExportClick" Padding="10,5" FontSize="12"/></Grid>
-      <Expander x:Name="BoardFilterExpander" Header="时间范围和群组" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"><StackPanel Spacing="14">
-<Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-       <ComboBox x:Name="OverviewPeriodBox" Header="统计时间" SelectedIndex="0" SelectionChanged="OverviewPeriodChanged" HorizontalAlignment="Stretch"><ComboBoxItem Content="今天"/><ComboBoxItem Content="昨天"/><ComboBoxItem Content="近7天（含今天）"/><ComboBoxItem Content="本月"/><ComboBoxItem Content="近30天（含今天）"/><ComboBoxItem Content="上月"/><ComboBoxItem Content="指定日期"/><ComboBoxItem Content="自定义起止时间"/><ComboBoxItem Content="全部时间"/></ComboBox>
-       <TextBox x:Name="OverviewGroupBox" Grid.Column="1" Header="群组筛选" PlaceholderText="全部群组；也可输入名称" TextChanged="OverviewGroupChanged" MaxLength="100"/>
-       <CheckBox x:Name="OverviewDemoBox" Grid.Column="2" Content="包含演示数据" Checked="OverviewSourceChanged" Unchecked="OverviewSourceChanged" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
-       <Button x:Name="OverviewApplyButton" Grid.Column="3" Content="应用 / 刷新" Click="OverviewRefreshClick" VerticalAlignment="Bottom" Background="#178462" Foreground="White" Padding="16,11"/>
-      </Grid>
-      <CalendarDatePicker x:Name="OverviewSingleDate" Header="选择日期" Visibility="Collapsed" DateChanged="OverviewDateChanged" HorizontalAlignment="Left" Width="260"/>
-      <Grid x:Name="OverviewCustomPanel" Visibility="Collapsed" ColumnSpacing="12" RowSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="250"/><ColumnDefinition/><ColumnDefinition Width="250"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-       <CalendarDatePicker x:Name="OverviewStartDate" Header="开始日期" DateChanged="OverviewDateChanged" HorizontalAlignment="Stretch" MinWidth="0"/>
-       <TimePicker x:Name="OverviewStartTime" Grid.Column="1" Header="开始时间" ClockIdentifier="24HourClock" MinuteIncrement="1" TimeChanged="OverviewTimeChanged" Width="250" HorizontalAlignment="Stretch"/>
-       <CalendarDatePicker x:Name="OverviewEndDate" Grid.Column="2" Header="结束日期" DateChanged="OverviewDateChanged" HorizontalAlignment="Stretch" MinWidth="0"/>
-       <TimePicker x:Name="OverviewEndTime" Grid.Column="3" Header="结束时间" ClockIdentifier="24HourClock" MinuteIncrement="1" TimeChanged="OverviewTimeChanged" Width="250" HorizontalAlignment="Stretch"/>
-      </Grid>
-      <TextBox x:Name="BoardInputGroup" Header="录入群组（选填）" PlaceholderText="未指定群组" MaxLength="100"/><TextBlock x:Name="OverviewRangeText" FontSize="12" Foreground="#5D7365" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
-      <Grid ColumnSpacing="9"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions><ProgressRing x:Name="OverviewBusyRing" Width="16" Height="16" IsActive="False"/><TextBlock x:Name="OverviewStatus" Grid.Column="1" FontSize="11" Foreground="#5D7365" TextWrapping="Wrap"/></Grid>
-</StackPanel></Expander><Border x:Name="NumberBoardCard" Background="#FCFCFC" BorderBrush="#DDDDDD" BorderThickness="1" CornerRadius="16" Padding="12" HorizontalAlignment="Stretch">
-       <StackPanel Spacing="0">
-        <TextBlock Text="输入一条消息" FontSize="13" Foreground="#555555" Margin="0,0,0,8"/>
-        <Grid ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBox x:Name="BoardInput" PlaceholderText="例如：07.19.31各三十" MaxLength="32768" Height="36" MinHeight="36" CornerRadius="18" Padding="14,7" Background="Transparent" BorderBrush="#D9D9D9" FontSize="14" TextChanged="BoardInputChanged" KeyDown="BoardInputKeyDown"/><Border Grid.Column="1" Background="#EFEFEF" CornerRadius="18"><Button x:Name="BoardAddButton" Content="添加" Click="BoardAddClick" IsEnabled="False" Height="36" MinHeight="36" Padding="14,6" CornerRadius="18" FontSize="13" Background="#EFEFEF" Foreground="#555555" BorderThickness="0"/></Border></Grid>
-        <Grid Margin="0,10,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="BoardCount" Text="已添加消息" FontSize="13" Foreground="#222222" VerticalAlignment="Center"/><Button x:Name="BoardClearButton" Grid.Column="1" Content="清空记录" Click="BoardClearClick" IsEnabled="False" FontSize="12" Padding="8,2" MinHeight="24" Height="24" CornerRadius="12" Background="Transparent" BorderBrush="#D9D9D9" Foreground="#666666"/></Grid>
-        <TextBlock x:Name="BoardEmpty" Text="还没有消息，输入一条试试。" Foreground="#888888" FontSize="13" Height="98" VerticalAlignment="Center" Padding="7,20"/>
-        <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsControl x:Name="BoardMessages"><ItemsControl.ItemTemplate><DataTemplate><Grid Height="45" ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Button Content="{Binding RawText}" Tag="{Binding}" Click="BoardOpenClick" Background="Transparent" BorderThickness="0" Padding="7,5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" FontSize="13" Foreground="#111111" ToolTipService.ToolTip="{Binding Detail}" AutomationProperties.Name="{Binding Detail}"/><Button Grid.Column="1" Tag="{Binding}" Click="BoardDeleteClick" Width="34" Height="32" MinWidth="0" Padding="9" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="删除这条消息" AutomationProperties.Name="删除这条消息"><Viewbox Width="9" Height="9"><SymbolIcon Symbol="Cancel" Foreground="#666666"/></Viewbox></Button></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
-        <Border BorderBrush="#ECECEC" BorderThickness="0,1,0,0" Margin="0,18,0,16"/>
-        <Grid Margin="0,0,0,12"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="01 ~ 49 累计金额" FontSize="14" FontWeight="SemiBold" Foreground="#111111" VerticalAlignment="Center"/><StackPanel Grid.Column="1" Spacing="1" HorizontalAlignment="Right"><TextBlock Text="号码金额总计（元）" Foreground="#777777" FontSize="12" HorizontalAlignment="Right"/><TextBlock x:Name="BoardTotal" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="#111111" HorizontalAlignment="Right"/></StackPanel></Grid>
-        <Grid x:Name="NumberGrid" ColumnSpacing="4" RowSpacing="4"/>
-        <StackPanel x:Name="BoardTailPanel" Visibility="Collapsed" Spacing="8" Margin="0,12,0,0"><TextBlock Text="尾组累计（不展开为号码）" FontSize="13" Foreground="#555555"/><Grid x:Name="TailGrid" ColumnSpacing="4" RowSpacing="4"/><TextBlock x:Name="BoardTailSummary" FontSize="12" Foreground="#555555" TextWrapping="Wrap"/></StackPanel>
-        <Button x:Name="BoardCopyButton" Click="BoardCopyClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="34" MinHeight="34" Padding="8,4" CornerRadius="17" BorderBrush="#D5D5D5" Background="Transparent" Margin="0,10,0,0"><StackPanel Orientation="Horizontal" Spacing="7"><Viewbox Width="14" Height="14"><SymbolIcon Symbol="Copy" Foreground="#555555"/></Viewbox><TextBlock Text="复制统计结果（CSV）" FontSize="13" Foreground="#555555"/></StackPanel></Button>
-        <TextBlock Text="仅统计本软件已保存的消息。金额按当前识别结果累计，请及时复核。" TextWrapping="Wrap" FontSize="12" Foreground="#777777" Margin="0,10,0,0"/>
-        <TextBlock x:Name="LiveReceptionText" Text="等待接收状态。" TextWrapping="Wrap" FontSize="12" Foreground="#52665B"/>
+   <Style TargetType="Button">
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="12,7" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+   </Style>
+   <Style TargetType="ToggleButton">
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+   </Style>
+   <Style TargetType="TextBlock">
+    <Setter Property="Foreground" Value="#111827" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+   </Style>
+   <Style TargetType="TextBox">
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+   </Style>
+   <Style TargetType="ComboBox">
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+   </Style>
+   <Style x:Key="Card" TargetType="Border">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="22" />
+    <Setter Property="BorderBrush" Value="#E4EBE6" />
+    <Setter Property="BorderThickness" Value="1" />
+   </Style>
+   <DataTemplate x:Key="ResultRow">
+    <Border BorderBrush="#E8EEE9" BorderThickness="0,0,0,1" Padding="4,11">
+     <Grid ColumnSpacing="12">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="*" />
+       <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Text="{Binding TargetDisplay}" FontWeight="SemiBold" FontSize="17" />
+      <TextBlock Grid.Column="1" Text="{Binding AmountDisplay}" HorizontalAlignment="Right" Foreground="#167653" FontWeight="SemiBold" FontSize="15" />
+     </Grid>
+    </Border>
+   </DataTemplate>
+   <DataTemplate x:Key="MessageTemplate">
+    <Border BorderBrush="#E0E5EA" BorderThickness="0,0,0,1">
+     <Grid MinHeight="68" SizeChanged="MessageTableRowSizeChanged">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="0.15*" />
+       <ColumnDefinition Width="0.17*" />
+       <ColumnDefinition Width="0.19*" />
+       <ColumnDefinition Width="0.32*" />
+       <ColumnDefinition Width="0.17*" />
+      </Grid.ColumnDefinitions>
+      <Border Grid.Column="0" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="8,10">
+       <Grid ColumnSpacing="4">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition />
+         <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding ClockText}" FontSize="18" VerticalAlignment="Center" />
+        <Ellipse Width="8" Height="8" Fill="#FF9900" Visibility="{Binding Converter={StaticResource PendingTextVisibilityConverter}}" Grid.Column="1" />
+       </Grid>
+      </Border>
+      <Border Grid.Column="1" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,10">
+       <TextBlock Text="{Binding GroupName}" FontSize="20" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding GroupName}" />
+      </Border>
+      <Border Grid.Column="2" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,10">
+       <StackPanel Spacing="5" VerticalAlignment="Center">
+        <TextBlock Text="{Binding Converter={StaticResource MessageMarketLabelConverter}}" FontSize="20" VerticalAlignment="Center" />
+        <Border HorizontalAlignment="Left" Background="#FFF6E7" BorderBrush="#F5A13D" BorderThickness="1" CornerRadius="4" Padding="12,10" Visibility="{Binding Converter={StaticResource PendingTextVisibilityConverter}}">
+         <TextBlock Text="待处理" FontSize="20" VerticalAlignment="Center" Foreground="#B76805" />
+        </Border>
        </StackPanel>
       </Border>
-      <TextBlock x:Name="BoardSummary" FontSize="12" Foreground="#666666" TextWrapping="Wrap"/>
-      <TextBlock x:Name="BoardAction" FontSize="12" Foreground="#426653" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+      <Border Grid.Column="3" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,10">
+       <TextBlock Text="{Binding RecognitionText}" FontSize="20" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding RecognitionText}" />
+      </Border>
+      <Border Grid.Column="4" BorderBrush="#E0E5EA" BorderThickness="0,0,0,0" Padding="12,10">
+       <TextBlock Text="{Binding AmountText}" FontSize="20" VerticalAlignment="Center" />
+      </Border>
+     </Grid>
+    </Border>
+   </DataTemplate>
+   <DataTemplate x:Key="DetailResultRow">
+    <Border BorderBrush="#E0E5EA" BorderThickness="0,0,0,1">
+     <Grid MinHeight="42">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition Width="0.4*" />
+       <ColumnDefinition Width="0.6*" />
+      </Grid.ColumnDefinitions>
+      <Border Grid.Column="0" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,6">
+       <TextBlock Text="{Binding TargetDisplay}" FontSize="20" VerticalAlignment="Center" />
+      </Border>
+      <Border Grid.Column="1" BorderBrush="#E0E5EA" BorderThickness="0,0,0,0" Padding="12,6">
+       <TextBlock Text="{Binding Amount,Converter={StaticResource MoneyLabelConverter}}" FontSize="20" VerticalAlignment="Center" />
+      </Border>
+     </Grid>
+    </Border>
+   </DataTemplate>
+   <DataTemplate x:Key="BatchTemplate">
+    <Border Background="#F6F9F7" CornerRadius="10" Padding="14" Margin="0,0,0,10">
+     <StackPanel Spacing="7">
+      <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding RawText}" FontSize="12" Foreground="#697D70" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+      <TextBlock Text="{Binding Fields}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+      <TextBlock Text="{Binding Notes}" FontSize="12" Foreground="#A46B20" TextWrapping="Wrap" />
      </StackPanel>
-     <Expander x:Name="BoardAnalysisExpander" Header="消息趋势与分类" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"><StackPanel Spacing="18">     
-     <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-      <Border Style="{StaticResource Card}" Padding="18,15"><StackPanel Spacing="7"><TextBlock Text="范围内消息" FontSize="12" Foreground="#5D7365"/><TextBlock x:Name="OverviewTotal" Text="0" FontSize="30" FontWeight="SemiBold"/><HyperlinkButton Content="查看全部 →" Tag="all" Click="OverviewOpenClick" Padding="0" Foreground="#178462" FontSize="11" HorizontalAlignment="Left"/></StackPanel></Border>
-      <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18,15"><StackPanel Spacing="7"><TextBlock Text="已识别消息" FontSize="12" Foreground="#5D7365"/><TextBlock x:Name="OverviewRecognized" Text="0" FontSize="30" FontWeight="SemiBold" Foreground="#178462"/><HyperlinkButton Content="查看已识别 →" Tag="recognized" Click="OverviewOpenClick" Padding="0" Foreground="#178462" FontSize="11" HorizontalAlignment="Left"/></StackPanel></Border>
-      <Border Grid.Column="2" Style="{StaticResource Card}" Padding="18,15"><StackPanel Spacing="7"><TextBlock Text="未归类消息" FontSize="12" Foreground="#5D7365"/><TextBlock x:Name="OverviewUnknown" Text="0" FontSize="30" FontWeight="SemiBold" Foreground="#A46B20"/><HyperlinkButton Content="继续人工判断 →" Tag="unknown" Click="OverviewOpenClick" Padding="0" Foreground="#178462" FontSize="11" HorizontalAlignment="Left"/></StackPanel></Border>
-      <Border Grid.Column="3" Style="{StaticResource Card}" Padding="18,15"><StackPanel Spacing="7"><TextBlock Text="已识别 · 待复核" FontSize="12" Foreground="#5D7365"/><TextBlock x:Name="OverviewPending" Text="0" FontSize="30" FontWeight="SemiBold"/><HyperlinkButton Content="去复核 →" Tag="pending" Click="OverviewOpenClick" Padding="0" Foreground="#178462" FontSize="11" HorizontalAlignment="Left"/></StackPanel></Border>
+    </Border>
+   </DataTemplate>
+   <DataTemplate x:Key="OverviewCountTemplate">
+    <Border BorderBrush="#E8EEE9" BorderThickness="0,0,0,1" Padding="0,10">
+     <Grid ColumnSpacing="10">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition />
+       <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontSize="13" />
+      <TextBlock Grid.Column="1" Text="{Binding Count}" Foreground="#178462" FontWeight="SemiBold" FontSize="15" />
      </Grid>
-     <Grid x:Name="OverviewChartLayout" ColumnSpacing="18" RowSpacing="18"><Grid.ColumnDefinitions><ColumnDefinition Width="1.8*"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <Border x:Name="OverviewTrendCard" Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel Spacing="12">
-       <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="消息数量趋势" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="OverviewGrain" Grid.Column="1" FontSize="11" Foreground="#5D7365" VerticalAlignment="Center"/></Grid>
-       <TextBlock x:Name="OverviewTrendNote" FontSize="11" Foreground="#5D7365" TextWrapping="Wrap"/>
-       <Border Background="#F7FAF7" CornerRadius="10" Padding="12"><Grid x:Name="OverviewTrendGrid" Height="188"/></Border>
-       <Expander Header="查看趋势数据表" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"><ScrollViewer MaxHeight="180"><ItemsControl x:Name="OverviewTrendTable"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}" Margin="0,5" FontSize="12" IsTextSelectionEnabled="True"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer></Expander>
-      </StackPanel></Border>
-      <Border x:Name="OverviewCategoryCard" Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel Spacing="12"><TextBlock Text="消息分类" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="按当前分类统计；展示前6项" FontSize="11" Foreground="#5D7365"/><ItemsControl x:Name="OverviewCategoryList" ItemTemplate="{StaticResource OverviewCountTemplate}"/><TextBlock x:Name="OverviewCategoryEmpty" Text="所选范围暂无消息" Foreground="#5D7365" FontSize="12" TextWrapping="Wrap"/><TextBlock x:Name="OverviewReviewSummary" FontSize="12" Foreground="#5D7365" TextWrapping="Wrap"/></StackPanel></Border>
-     </Grid>
-     <Grid x:Name="OverviewBottomLayout" ColumnSpacing="18" RowSpacing="18"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <Border x:Name="OverviewGroupsCard" Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel Spacing="12"><TextBlock Text="群组与来源" FontSize="18" FontWeight="SemiBold"/><TextBlock x:Name="OverviewGroupSummary" FontSize="12" Foreground="#5D7365" TextWrapping="Wrap"/><ItemsControl x:Name="OverviewGroupList" ItemTemplate="{StaticResource OverviewCountTemplate}"/><TextBlock x:Name="OverviewSourceSummary" FontSize="12" Foreground="#5D7365" TextWrapping="Wrap"/></StackPanel></Border>
-      <Border x:Name="OverviewRecentCard" Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel Spacing="12"><TextBlock Text="范围内最近消息" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="最多6条；点击消息打开原文与复核结果" FontSize="11" Foreground="#5D7365"/><ListView x:Name="OverviewRecentList" MaxHeight="260" ItemTemplate="{StaticResource MessageTemplate}" SelectionChanged="OverviewRecentSelected" SelectionMode="Single"/><TextBlock x:Name="OverviewRecentEmpty" Text="暂无已保存消息，可调整筛选或到输入识别页测试。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="12"/></StackPanel></Border>
-     </Grid>
-     <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="仅统计本软件已保存消息，手动输入按录入时间；当前状态统计不等于识别准确率。" Foreground="#5D7365" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"/><Button x:Name="OverviewExportButton" Grid.Column="1" Content="导出总览 CSV" Click="OverviewExportClick" IsEnabled="False"/></Grid>
-     </StackPanel></Expander>
-    </StackPanel>
-   </ScrollViewer>
-   <ScrollViewer x:Name="InputPage" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <Grid x:Name="InputLayout" ColumnSpacing="18" RowSpacing="18"><Grid.ColumnDefinitions><ColumnDefinition Width="1.08*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <Border x:Name="InputCard" Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel Spacing="17">
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Spacing="5"><TextBlock Text="原始消息" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="保留原文，识别后再逐项检查" FontSize="12" Foreground="#5D7365"/></StackPanel><HyperlinkButton Grid.Column="1" Content="填入示例" Click="DemoClick" Foreground="#178462" Padding="8,0" VerticalAlignment="Top"/></Grid>
-      <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><TextBox x:Name="InputGroup" Header="群组名称" PlaceholderText="选填，例如：测试群" MaxLength="100" TextChanged="InputContextChanged"/><ComboBox x:Name="InputMode" Grid.Column="1" Header="输入方式" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="InputModeChanged"><ComboBoxItem Content="单条消息"/><ComboBoxItem Content="按行批量（每行一条）"/></ComboBox></Grid>
-      <TextBox x:Name="InputText" PlaceholderText="在这里输入或粘贴消息…" AcceptsReturn="True" TextWrapping="Wrap" Height="245" MaxLength="32768" TextChanged="InputTextChanged" Background="#FAFCFA" FontSize="16" Padding="14"/>
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="InputSource" Text="来源：手动输入" FontSize="11" Foreground="#5D7365"/><TextBlock Grid.Column="1" Text="具体号码 1–49" FontSize="11" Foreground="#5D7365"/></Grid>
-      <Grid ColumnSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><Button Content="开始识别" Click="PreviewClick" Style="{StaticResource AccentButtonStyle}" Background="#178462" Foreground="White" HorizontalAlignment="Stretch" Padding="16,12" FontWeight="SemiBold"/><Button Grid.Column="1" Content="识别并保存" Click="SubmitClick" HorizontalAlignment="Stretch" Background="#F2F7F3" BorderBrush="#E1EBE3"/></Grid>
-      <Border Background="#F2F7F3" CornerRadius="9" Padding="12"><TextBlock Text="支持连字符、斜杠、米/元、中文金额与尾数组。按行模式会拆分换行；一条消息自身有换行时请选择单条。" TextWrapping="Wrap" FontSize="11" Foreground="#5D7365"/></Border>
-     </StackPanel></Border>
-     <Border x:Name="PreviewCard" Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel Spacing="15">
-      <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="识别结果" FontSize="18" FontWeight="SemiBold"/><Border Grid.Column="1" Background="#EDF6EF" CornerRadius="5" Padding="7,4"><TextBlock Text="原文对照" FontSize="10" Foreground="#178462"/></Border></Grid>
-      <TextBlock x:Name="PreviewCategory" Text="等待输入消息" FontSize="21" FontWeight="SemiBold" Foreground="#178462" TextWrapping="Wrap"/>
-      <TextBlock x:Name="PreviewEvidence" Text="结果会逐项展示在这里。无法明确识别的内容会完整保留到未归类列表。" TextWrapping="Wrap" FontSize="12" Foreground="#5D7365" IsTextSelectionEnabled="True"/>
-      <TextBlock x:Name="PreviewWarnings" TextWrapping="Wrap" FontSize="12" Foreground="#A46B20"/>
-      <Border x:Name="PreviewEmpty" Background="#F7FAF7" CornerRadius="12" Padding="22,34"><StackPanel Spacing="14" HorizontalAlignment="Center"><SymbolIcon Symbol="Find" Foreground="#A7BFAE" Width="30" Height="30"/><TextBlock x:Name="PreviewEmptyTitle" Text="先输入，再识别" FontSize="14" Foreground="#5D7365" HorizontalAlignment="Center"/><TextBlock x:Name="PreviewEmptyDetail" Text="每一个结果都可以人工确认和纠正" FontSize="11" Foreground="#5D7365" TextAlignment="Center"/></StackPanel></Border>
-      <Grid x:Name="PreviewTableHeader" Visibility="Collapsed" Padding="4,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="号码 / 尾组" Foreground="#5D7365" FontSize="11"/><TextBlock Grid.Column="1" Text="单项金额" Foreground="#5D7365" FontSize="11" HorizontalAlignment="Right"/></Grid>
-      <ScrollViewer MaxHeight="335" VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="PreviewItems" ItemTemplate="{StaticResource ResultRow}"/></ScrollViewer>
-      <ItemsControl x:Name="BatchResultList" ItemTemplate="{StaticResource BatchTemplate}" Visibility="Collapsed"/>
-      <HyperlinkButton Content="打开刚保存的消息 →" Click="OpenLastClick" Foreground="#178462" Padding="0,4" HorizontalAlignment="Left"/>
-      <TextBlock Text="自动识别与人工确认分别标记；原文和修改记录始终保留。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="11"/>
-     </StackPanel></Border>
+    </Border>
+   </DataTemplate>
+   <DataTemplate x:Key="RecentHeaderTemplate">
+    <Grid Padding="8,4" Background="#EEF2F5">
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="90" />
+      <ColumnDefinition Width="160" />
+      <ColumnDefinition />
+      <ColumnDefinition Width="180" />
+     </Grid.ColumnDefinitions>
+     <TextBlock Text="时间" />
+     <TextBlock Grid.Column="1" Text="会话" />
+     <TextBlock Grid.Column="2" Text="原文" />
+     <TextBlock Grid.Column="3" Text="识别结果" />
     </Grid>
-   </ScrollViewer>
-   <Grid x:Name="ReviewPage" Grid.Row="2" Visibility="Collapsed" RowSpacing="14"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <StackPanel Spacing="10"><Border x:Name="ReviewTimeFilterBar" Background="#EDF6EF" CornerRadius="8" Padding="10,6" Visibility="Collapsed"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="ReviewTimeFilterText" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"/><Button Grid.Column="1" Content="清除时间/来源限制" Click="ClearReviewTimeClick" Padding="8,5" FontSize="11"/></Grid></Border><Grid ColumnSpacing="9"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="170"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBox x:Name="SearchBox" PlaceholderText="搜索原文、类别…" AutomationProperties.Name="搜索原文或类别"/><TextBox x:Name="GroupSearchBox" Grid.Column="1" PlaceholderText="筛选群组" AutomationProperties.Name="筛选群组"/><Button Grid.Column="2" Content="筛选 / 刷新" Click="FilterClick"/><Button Grid.Column="3" Content="随机抽查" Click="RandomReviewClick"/></Grid></StackPanel>
-    <Grid x:Name="ReviewLayout" Grid.Row="1" ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="290"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <Border Style="{StaticResource Card}" Padding="10"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock x:Name="ListCaption" Margin="9,6,5,11" Foreground="#5D7365" FontSize="11" TextWrapping="Wrap"/><ListView x:Name="MessageList" Grid.Row="1" ItemTemplate="{StaticResource MessageTemplate}" SelectionChanged="MessageSelected" SelectionMode="Single"/></Grid></Border>
-     <Border Grid.Column="1" Style="{StaticResource Card}" Padding="20"><Grid RowSpacing="15"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><StackPanel Spacing="11">
-      <TextBlock x:Name="DetailTitle" Text="选择一条消息" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock x:Name="DetailMetadata" FontSize="11" Foreground="#5D7365" TextWrapping="Wrap"/>
-      <StackPanel Orientation="Horizontal" Spacing="9"><Button Content="确认当前结果正确" Click="ConfirmClick" Style="{StaticResource AccentButtonStyle}" Background="#178462" Foreground="White" Padding="14,11"/><Button Content="退回未归类" Click="ReturnClick"/></StackPanel>
-      </StackPanel><ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel Spacing="15">
-      <Grid x:Name="DetailComparison" ColumnSpacing="14" RowSpacing="14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-       <StackPanel x:Name="OriginalPane" Spacing="9"><TextBlock Text="消息原文" Foreground="#5D7365" FontSize="11"/><TextBox x:Name="DetailRaw" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" Height="175" Background="#FAFCFA" FontSize="14"/></StackPanel>
-       <Border x:Name="StructuredPane" Grid.Column="1" Background="#F4F9F5" CornerRadius="10" Padding="12"><StackPanel Spacing="9"><TextBlock Text="当前识别字段" FontSize="11" Foreground="#5D7365"/><ScrollViewer MaxHeight="185" VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="DetailItems" ItemTemplate="{StaticResource ResultRow}"/></ScrollViewer></StackPanel></Border>
+   </DataTemplate>
+   <DataTemplate x:Key="RecentTableTemplate">
+    <Grid Padding="8,4" ColumnSpacing="8">
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="90" />
+      <ColumnDefinition Width="160" />
+      <ColumnDefinition />
+      <ColumnDefinition Width="180" />
+     </Grid.ColumnDefinitions>
+     <TextBlock Text="{Binding ClockText}" />
+     <TextBlock Grid.Column="1" Text="{Binding GroupName}" TextTrimming="CharacterEllipsis" />
+     <TextBlock Grid.Column="2" Text="{Binding RecognitionText}" TextTrimming="CharacterEllipsis" />
+     <TextBlock Grid.Column="3" Text="{Binding AmountText}" />
+    </Grid>
+   </DataTemplate>
+   <Style x:Key="MessageTableItemStyle" TargetType="ListViewItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="MinHeight" Value="0" />
+   </Style>
+   <DataTemplate x:Key="MessageTableHeader">
+    <Grid Background="#F1F4F6" Height="60" SizeChanged="MessageTableRowSizeChanged">
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="0.15*" />
+      <ColumnDefinition Width="0.17*" />
+      <ColumnDefinition Width="0.19*" />
+      <ColumnDefinition Width="0.32*" />
+      <ColumnDefinition Width="0.17*" />
+     </Grid.ColumnDefinitions>
+     <Border Grid.Column="0" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,10">
+      <TextBlock Text="时间" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" />
+     </Border>
+     <Border Grid.Column="1" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,10">
+      <TextBlock Text="会话" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" />
+     </Border>
+     <Border Grid.Column="2" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,10">
+      <TextBlock Text="彩种" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" />
+     </Border>
+     <Border Grid.Column="3" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,10">
+      <TextBlock Text="消息内容" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" />
+     </Border>
+     <Border Grid.Column="4" BorderBrush="#E0E5EA" BorderThickness="0,0,0,0" Padding="12,10">
+      <TextBlock Text="金额" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" />
+     </Border>
+    </Grid>
+   </DataTemplate>
+   <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#E1F4EC" />
+   <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#E1F4EC" />
+   <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#E1F4EC" />
+   <local:MoneyLabelConverter x:Key="MoneyLabelConverter" />
+   <local:SelectedRowBrushConverter x:Key="SelectedRowBrushConverter" />
+   <local:MessageMarketLabelConverter x:Key="MessageMarketLabelConverter" />
+   <local:PendingTextVisibilityConverter x:Key="PendingTextVisibilityConverter" />
+   <local:ExpandedVisibilityConverter x:Key="ExpandedVisibilityConverter" />
+   <local:ExpanderGlyphConverter x:Key="ExpanderGlyphConverter" />
+   <Style x:Key="ReferenceMessageItem" TargetType="ListViewItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+     <Setter.Value>
+      <ControlTemplate TargetType="ListViewItem">
+       <Border x:Name="TableRow" Background="{Binding IsSelected,RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource SelectedRowBrushConverter}}">
+        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="Stretch" />
+       </Border>
+      </ControlTemplate>
+     </Setter.Value>
+    </Setter>
+   </Style>
+   <Style x:Key="ReferenceHistoryExpander" TargetType="Expander">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+     <Setter.Value>
+      <ControlTemplate TargetType="Expander">
+       <StackPanel Spacing="12">
+        <ToggleButton x:Name="ExpanderHeader" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="0,12" BorderThickness="0" Background="Transparent">
+         <ToggleButton.Template>
+          <ControlTemplate TargetType="ToggleButton">
+           <Border Padding="{TemplateBinding Padding}" Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+             <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="14" Glyph="{Binding IsChecked,RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource ExpanderGlyphConverter}}" />
+             <ContentPresenter Content="{TemplateBinding Content}" FontSize="20" />
+            </StackPanel>
+           </Border>
+          </ControlTemplate>
+         </ToggleButton.Template>
+         <ContentPresenter Content="{TemplateBinding Header}" />
+        </ToggleButton>
+        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Visibility="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Converter={StaticResource ExpandedVisibilityConverter}}" HorizontalAlignment="Stretch" x:Name="ExpanderContent" />
+       </StackPanel>
+      </ControlTemplate>
+     </Setter.Value>
+    </Setter>
+   </Style>
+  </Grid.Resources>
+  <Grid x:Name="ShellLayout" Background="#F5F7F6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+   <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="200" />
+    <ColumnDefinition Width="*" />
+   </Grid.ColumnDefinitions>
+   <Border Background="#FFFFFF" BorderBrush="#E4EBE6" BorderThickness="0,0,1,0">
+    <Grid Padding="8,20,8,16">
+     <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+     </Grid.RowDefinitions>
+     <StackPanel Orientation="Horizontal" Spacing="11" Margin="12,0,0,22" x:Name="SidebarBrand" Visibility="Visible">
+      <Border Width="38" Height="38" Background="#178462" CornerRadius="11">
+       <SymbolIcon Symbol="Message" Foreground="White" Width="20" />
+      </Border>
+      <StackPanel Spacing="2" VerticalAlignment="Center">
+       <TextBlock Text="统计助手" FontSize="22" FontWeight="SemiBold" />
+       <TextBlock Text="号码金额 · 原文核对" FontSize="9" Foreground="#5D7365" Visibility="Collapsed" />
+      </StackPanel>
+     </StackPanel>
+     <TextBlock Grid.Row="1" Text="工作空间" Margin="14,0,0,10" Foreground="#5D7365" FontSize="11" Visibility="Collapsed" />
+     <ListBox x:Name="Navigation" Grid.Row="2" SelectionChanged="NavigationChanged" SelectedIndex="0" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource ReferenceNavigationItem}" Padding="0" Margin="0" HorizontalContentAlignment="Stretch">
+      <ListBoxItem Tag="overview" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Home" Width="18" />
+        <TextBlock Text="统计总览" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="audit" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Find" Width="18" />
+        <TextBlock Text="核对与追溯" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="messages" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Message" Width="18" />
+        <TextBlock Text="消息记录" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="accounts" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Contact" Width="18" />
+        <TextBlock Text="微信账号" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="monitors" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="People" Width="18" />
+        <TextBlock Text="监控名单" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="input" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Edit" Width="18" />
+        <TextBlock Text="输入识别" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="receive" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Sync" Width="18" />
+        <TextBlock Text="高级诊断" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="recognized" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Accept" Width="18" />
+        <TextBlock Text="已识别消息" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="unknown" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Help" Width="18" />
+        <TextBlock Text="未归类消息" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="rules" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Filter" Width="18" />
+        <TextBlock Text="分类规则" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="alerts" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <FontIcon Glyph="" Width="18" />
+        <TextBlock Text="设置与提醒" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="data" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Save" Width="18" />
+        <TextBlock Text="本地数据" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+      <ListBoxItem Tag="settings" Style="{StaticResource ReferenceNavigationItem}">
+       <StackPanel Orientation="Horizontal" Spacing="13">
+        <SymbolIcon Symbol="Setting" Width="18" />
+        <TextBlock Text="设置" FontSize="16" />
+       </StackPanel>
+      </ListBoxItem>
+     </ListBox>
+     <Border Grid.Row="3" Background="#F2F7F3" CornerRadius="11" Padding="13" Visibility="Collapsed">
+      <StackPanel Spacing="7">
+       <StackPanel Orientation="Horizontal" Spacing="7">
+        <Ellipse Width="6" Height="6" Fill="#178462" />
+        <TextBlock Text="本地统计工作台" FontSize="12" FontWeight="SemiBold" />
+       </StackPanel>
+       <TextBlock Text="原文保留 · 人工复核" FontSize="11" Foreground="#5D7365" />
+       <TextBlock Text="完整性待验收" FontSize="11" Foreground="#5D7365" />
+      </StackPanel>
+     </Border>
+    </Grid>
+   </Border>
+   <Grid x:Name="MainContentRegion" Grid.Column="1" Background="#F5F7F6">
+    <Grid Margin="24,22,24,16" RowSpacing="0" x:Name="MainWorkspace">
+     <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+     </Grid.RowDefinitions>
+     <Grid Margin="0,0,0,8" x:Name="ShellHeader">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition />
+       <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Spacing="7">
+       <TextBlock Text="工作台 / 消息管理" FontSize="11" Foreground="#5D7365" Visibility="Collapsed" />
+       <TextBlock x:Name="PageTitle" Text="输入识别" FontSize="28" FontWeight="Bold" Foreground="#101820" />
+       <TextBlock x:Name="PageSubtitle" Text="粘贴消息，核对每一项识别结果。" FontSize="13" Foreground="#5D7365" />
+      </StackPanel>
+      <Border Grid.Column="1" Background="White" BorderBrush="#E4EBE6" BorderThickness="1" CornerRadius="18" Padding="13,8" VerticalAlignment="Top" Visibility="Collapsed">
+       <StackPanel Orientation="Horizontal" Spacing="7">
+        <Ellipse Width="6" Height="6" Fill="#178462" />
+        <TextBlock Text="本地保存" Foreground="#52735E" FontSize="11" Visibility="Collapsed" />
+        <TextBlock Text="V0.10.1" Foreground="#5D7365" FontSize="11" Visibility="Collapsed" />
+       </StackPanel>
+      </Border>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Top">
+       <DropDownButton Content="更多设置" x:Name="SettingsNavigationMenu" Visibility="Collapsed">
+        <DropDownButton.Flyout>
+         <MenuFlyout>
+          <MenuFlyoutItem Text="解析设置" Tag="parser" Click="WorkspaceRouteClick" />
+          <MenuFlyoutItem Text="提醒与启动" Tag="alerts" Click="WorkspaceRouteClick" />
+          <MenuFlyoutItem Text="本地数据与备份" Tag="data" Click="WorkspaceRouteClick" />
+          <MenuFlyoutItem Text="关键词分类规则" Tag="rules" Click="WorkspaceRouteClick" />
+          <MenuFlyoutItem Text="高级诊断" Tag="receive" Click="WorkspaceRouteClick" />
+         </MenuFlyout>
+        </DropDownButton.Flyout>
+       </DropDownButton>
+       <Button x:Name="CompactReceptionButton" Click="CompactReceptionClick" Padding="8,4" Background="Transparent" BorderThickness="0" VerticalAlignment="Top">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+         <Ellipse x:Name="CompactReceptionDot" Width="8" Height="8" Fill="#8A949E" />
+         <TextBlock x:Name="CompactReceptionText" Text="等待连接" FontSize="13" />
+        </StackPanel>
+       </Button>
+      </StackPanel>
+     </Grid>
+     <StackPanel Grid.Row="1" Spacing="10" x:Name="ConnectionDetails" Visibility="Collapsed">
+      <Border Background="White" BorderBrush="#E4EBE6" BorderThickness="1" CornerRadius="12" Padding="16,12">
+       <Grid ColumnSpacing="14">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition />
+         <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Spacing="4">
+         <TextBlock x:Name="CaptureTitle" Text="等待接收状态" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+         <TextBlock x:Name="CaptureDetail" TextWrapping="Wrap" FontSize="12" Foreground="#52665B" />
+         <TextBlock x:Name="CaptureCounts" TextWrapping="Wrap" FontSize="12" Foreground="#52665B" />
+        </StackPanel>
+        <Button x:Name="CaptureRetryButton" Grid.Column="1" Content="重试连接" Click="RetryCaptureClick" IsEnabled="False" VerticalAlignment="Center" />
+       </Grid>
+      </Border>
+      <Border x:Name="GlobalStatsStrip" Background="#FFFFFF" BorderBrush="#E4EBE6" BorderThickness="1" CornerRadius="12" Padding="18,12">
+       <Grid ColumnSpacing="22">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition />
+         <ColumnDefinition />
+         <ColumnDefinition />
+         <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+         <TextBlock x:Name="TotalCount" Text="0" FontSize="23" FontWeight="SemiBold" />
+         <TextBlock x:Name="GlobalTotalLabel" Text="全部消息" FontSize="12" Foreground="#5D7365" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+         <TextBlock x:Name="RecognizedCount" Text="0" FontSize="23" FontWeight="SemiBold" Foreground="#178462" />
+         <TextBlock Text="已识别" FontSize="12" Foreground="#5D7365" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+         <TextBlock x:Name="UnknownCount" Text="0" FontSize="23" FontWeight="SemiBold" Foreground="#B27B31" />
+         <TextBlock Text="未归类" FontSize="12" Foreground="#5D7365" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+         <TextBlock x:Name="PendingCount" Text="0" FontSize="23" FontWeight="SemiBold" />
+         <TextBlock Text="已识别待复核" FontSize="12" Foreground="#5D7365" VerticalAlignment="Center" />
+        </StackPanel>
+       </Grid>
+      </Border>
+     </StackPanel>
+     <ScrollViewer x:Name="OverviewPage" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12">
+       <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="Auto" />
+         <ColumnDefinition Width="194" />
+         <ColumnDefinition Width="*" />
+         <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal">
+         <ToggleButton x:Name="MarketMacau" Content="澳门" Tag="澳门" Click="MarketClick" Style="{StaticResource ReferenceSegment}" MinWidth="96" MinHeight="32" />
+         <ToggleButton x:Name="MarketNewMacau" Content="新澳门" Tag="新澳门" Click="MarketClick" Style="{StaticResource ReferenceSegment}" MinWidth="96" MinHeight="32" />
+         <ToggleButton x:Name="MarketPending" Content="待确认" Tag="待确认" Click="MarketClick" Style="{StaticResource ReferenceSegment}" MinWidth="96" MinHeight="32" />
+        </StackPanel>
+        <Button x:Name="OverviewDateButton" Grid.Column="1" Content="今天" Click="DateRangeClick" HorizontalAlignment="Stretch" MinHeight="32" />
+        <ComboBox x:Name="OverviewConversationBox" Grid.Column="2" PlaceholderText="全部监控群" SelectionChanged="OverviewConversationChanged" HorizontalAlignment="Stretch" MinHeight="32" />
+        <Button x:Name="AmountExportButton" Content="导出 Excel" Click="AmountReportClick" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Grid.Column="3" Width="138" />
+       </Grid>
+       <StackPanel Orientation="Horizontal">
+        <ToggleButton x:Name="PlaySpecial" Content="特码" Tag="特码" Click="PlayClick" Style="{StaticResource ReferenceSegment}" MinHeight="28" Padding="16,3" MinWidth="86" />
+        <ToggleButton x:Name="PlayFlat" Content="平特" Tag="平特" Click="PlayClick" Style="{StaticResource ReferenceSegment}" MinHeight="28" Padding="16,3" MinWidth="86" />
+        <ToggleButton x:Name="PlayTail" Content="尾组" Tag="尾组" Click="PlayClick" Style="{StaticResource ReferenceSegment}" MinHeight="28" Padding="16,3" MinWidth="86" />
+       </StackPanel>
+       <Border Background="White" BorderBrush="#D5DDE3" BorderThickness="1" CornerRadius="5" Padding="8">
+        <Grid>
+         <Grid.ColumnDefinitions>
+          <ColumnDefinition />
+          <ColumnDefinition />
+          <ColumnDefinition />
+         </Grid.ColumnDefinitions>
+         <StackPanel HorizontalAlignment="Center" Spacing="2">
+          <TextBlock Text="号码总金额" />
+          <TextBlock x:Name="OverviewMoney" Text="0元" Foreground="#00865D" FontSize="24" FontWeight="Bold" />
+         </StackPanel>
+         <StackPanel Grid.Column="1" HorizontalAlignment="Center" Spacing="2">
+          <TextBlock Text="已计入" />
+          <TextBlock x:Name="OverviewIncluded" Text="0条" Foreground="#00865D" FontSize="24" FontWeight="Bold" />
+         </StackPanel>
+         <StackPanel Grid.Column="2" HorizontalAlignment="Center" Spacing="2">
+          <TextBlock Text="待处理" />
+          <TextBlock x:Name="OverviewOmitted" Text="0条" Foreground="#00865D" FontSize="24" FontWeight="Bold" />
+         </StackPanel>
+        </Grid>
+       </Border>
+       <Border x:Name="NumberBoardCard" Background="White" BorderBrush="#DDDDDD" BorderThickness="1" CornerRadius="5" Padding="12" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="0">
+         <TextBlock Text="号码累计" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,6" />
+         <Grid Margin="0,0,0,12" Visibility="Collapsed">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="01 ~ 49 累计金额" FontSize="14" FontWeight="SemiBold" Foreground="#111111" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Spacing="1" HorizontalAlignment="Right">
+           <TextBlock Text="号码金额总计（元）" Foreground="#777777" FontSize="12" HorizontalAlignment="Right" />
+           <TextBlock x:Name="BoardTotal" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="#111111" HorizontalAlignment="Right" />
+          </StackPanel>
+         </Grid>
+         <Grid x:Name="NumberGrid" ColumnSpacing="4" RowSpacing="4" />
+         <StackPanel x:Name="BoardTailPanel" Visibility="Collapsed" Spacing="8" Margin="0,12,0,0">
+          <TextBlock Text="尾组累计（不展开为号码）" FontSize="13" Foreground="#555555" />
+          <Grid x:Name="TailGrid" ColumnSpacing="4" RowSpacing="4" />
+          <TextBlock x:Name="BoardTailSummary" FontSize="12" Foreground="#555555" TextWrapping="Wrap" />
+         </StackPanel>
+         <Button x:Name="BoardCopyButton" Visibility="Collapsed" Click="BoardCopyClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="34" MinHeight="34" Padding="8,4" CornerRadius="17" BorderBrush="#D5D5D5" Background="Transparent" Margin="0,10,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+           <Viewbox Width="14" Height="14">
+            <SymbolIcon Symbol="Copy" Foreground="#555555" />
+           </Viewbox>
+           <TextBlock Text="复制统计结果（CSV）" FontSize="13" Foreground="#555555" />
+          </StackPanel>
+         </Button>
+         <TextBlock Text="仅统计本软件已保存的消息。金额按当前识别结果累计，请及时复核。" TextWrapping="Wrap" FontSize="12" Foreground="#777777" Margin="0,10,0,0" Visibility="Collapsed" />
+         <TextBlock x:Name="LiveReceptionText" Text="等待接收状态。" TextWrapping="Wrap" FontSize="12" Foreground="#52665B" Visibility="Collapsed" />
+        </StackPanel>
+       </Border>
+       <Border BorderBrush="#D5DDE3" BorderThickness="1" CornerRadius="5" Background="White" Padding="12">
+        <StackPanel Spacing="10">
+         <TextBlock Text="最近消息" FontSize="18" FontWeight="SemiBold" />
+         <ListView x:Name="OverviewRecentList" MaxHeight="126" ItemTemplate="{StaticResource RecentTableTemplate}" SelectionChanged="OverviewRecentSelected" SelectionMode="Single" Header="最近消息" HeaderTemplate="{StaticResource RecentHeaderTemplate}" ItemContainerStyle="{StaticResource MessageTableItemStyle}" />
+         <TextBlock x:Name="OverviewRecentEmpty" Text="暂无已保存消息，可调整筛选或到输入识别页测试。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="12" />
+        </StackPanel>
+       </Border>
+       <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="补录消息" Tag="input" Click="WorkspaceRouteClick" />
+        <DropDownButton Content="更多">
+         <DropDownButton.Flyout>
+          <MenuFlyout>
+           <MenuFlyoutItem Text="全部彩种及玩法" Click="ClearClassificationClick" />
+           <MenuFlyoutItem Text="保存金额 CSV" Click="BoardExportClick" />
+           <MenuFlyoutItem Text="消息趋势与分类" Click="OpenAnalysisClick" />
+          </MenuFlyout>
+         </DropDownButton.Flyout>
+        </DropDownButton>
+       </StackPanel>
+       <Expander x:Name="BoardFilterExpander" Header="日期与群组筛选" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Visibility="Collapsed">
+        <StackPanel Spacing="14">
+         <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="185" />
+           <ColumnDefinition />
+           <ColumnDefinition Width="Auto" />
+           <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <ComboBox x:Name="OverviewPeriodBox" Header="统计时间" SelectedIndex="0" SelectionChanged="OverviewPeriodChanged" HorizontalAlignment="Stretch">
+           <ComboBoxItem Content="今天" Tag="Today" />
+           <ComboBoxItem Content="昨天" Tag="Yesterday" />
+           <ComboBoxItem Content="近7天（含今天）" Tag="Last7Days" />
+           <ComboBoxItem Content="本周" Tag="ThisWeek" />
+           <ComboBoxItem Content="上周" Tag="PreviousWeek" />
+           <ComboBoxItem Content="按周选择" Tag="SelectedWeek" />
+           <ComboBoxItem Content="本月" Tag="ThisMonth" />
+           <ComboBoxItem Content="上月" Tag="PreviousMonth" />
+           <ComboBoxItem Content="按月选择" Tag="SelectedMonth" />
+           <ComboBoxItem Content="近30天（含今天）" Tag="Last30Days" />
+           <ComboBoxItem Content="指定日期" Tag="SingleDate" />
+           <ComboBoxItem Content="自定义起止时间" Tag="Custom" />
+           <ComboBoxItem Content="全部时间" Tag="AllTime" />
+          </ComboBox>
+          <TextBox x:Name="OverviewGroupBox" Grid.Column="1" Header="群组筛选" PlaceholderText="全部群组；也可输入名称" TextChanged="OverviewGroupChanged" MaxLength="100" />
+          <CheckBox x:Name="OverviewDemoBox" Grid.Column="2" Content="包含演示数据" Checked="OverviewSourceChanged" Unchecked="OverviewSourceChanged" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+          <Button x:Name="OverviewApplyButton" Grid.Column="3" Content="应用 / 刷新" Click="OverviewRefreshClick" VerticalAlignment="Bottom" Background="#178462" Foreground="White" Padding="16,11" />
+         </Grid>
+         <CalendarDatePicker x:Name="OverviewSingleDate" Header="选择日期" Visibility="Collapsed" DateChanged="OverviewDateChanged" HorizontalAlignment="Left" Width="260" />
+         <Grid x:Name="OverviewCustomPanel" Visibility="Collapsed" ColumnSpacing="12" RowSpacing="12">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition Width="250" />
+           <ColumnDefinition />
+           <ColumnDefinition Width="250" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+           <RowDefinition Height="Auto" />
+           <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <CalendarDatePicker x:Name="OverviewStartDate" Header="开始日期" DateChanged="OverviewDateChanged" HorizontalAlignment="Stretch" MinWidth="0" />
+          <TimePicker x:Name="OverviewStartTime" Grid.Column="1" Header="开始时间" ClockIdentifier="24HourClock" MinuteIncrement="1" TimeChanged="OverviewTimeChanged" Width="250" HorizontalAlignment="Stretch" />
+          <CalendarDatePicker x:Name="OverviewEndDate" Grid.Column="2" Header="结束日期" DateChanged="OverviewDateChanged" HorizontalAlignment="Stretch" MinWidth="0" />
+          <TimePicker x:Name="OverviewEndTime" Grid.Column="3" Header="结束时间" ClockIdentifier="24HourClock" MinuteIncrement="1" TimeChanged="OverviewTimeChanged" Width="250" HorizontalAlignment="Stretch" />
+         </Grid>
+         <TextBlock x:Name="OverviewRangeText" FontSize="12" Foreground="#5D7365" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+         <Grid ColumnSpacing="9">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="Auto" />
+           <ColumnDefinition />
+          </Grid.ColumnDefinitions>
+          <ProgressRing x:Name="OverviewBusyRing" Width="16" Height="16" IsActive="False" />
+          <TextBlock x:Name="OverviewStatus" Grid.Column="1" FontSize="11" Foreground="#5D7365" TextWrapping="Wrap" />
+         </Grid>
+        </StackPanel>
+       </Expander>
+       <StackPanel Visibility="Collapsed">
+        <StackPanel Spacing="8" HorizontalAlignment="Stretch">
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="BoardScopeText" TextWrapping="Wrap" Text="今天 · 全部群组" FontSize="12" Foreground="#666666" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+           <Button Content="补录消息" Tag="input" Click="WorkspaceRouteClick" />
+           <DropDownButton Content="更多" MinHeight="40">
+            <DropDownButton.Flyout>
+             <MenuFlyout>
+              <MenuFlyoutItem Text="保存金额 CSV" Click="BoardExportClick" />
+              <MenuFlyoutItem Text="复制金额累计" Click="BoardCopyClick" />
+             </MenuFlyout>
+            </DropDownButton.Flyout>
+           </DropDownButton>
+          </StackPanel>
+         </Grid>
+         <Expander Header="快速补录与最近消息" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,14,0,0">
+          <StackPanel>
+           <TextBox x:Name="BoardInputGroup" Header="录入群组（选填）" PlaceholderText="未指定群组" MaxLength="100" />
+           <TextBlock Text="输入一条消息" FontSize="13" Foreground="#555555" Margin="0,0,0,8" />
+           <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition />
+             <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="BoardInput" PlaceholderText="例如：07.19.31各三十" MaxLength="32768" Height="36" MinHeight="36" CornerRadius="18" Padding="14,7" Background="Transparent" BorderBrush="#D9D9D9" FontSize="14" TextChanged="BoardInputChanged" KeyDown="BoardInputKeyDown" />
+            <Border Grid.Column="1" Background="#EFEFEF" CornerRadius="18">
+             <Button x:Name="BoardAddButton" Content="添加" Click="BoardAddClick" IsEnabled="False" Height="36" MinHeight="36" Padding="14,6" CornerRadius="18" FontSize="13" Background="#EFEFEF" Foreground="#555555" BorderThickness="0" />
+            </Border>
+           </Grid>
+           <Grid Margin="0,10,0,3">
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition />
+             <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="BoardCount" Text="已添加消息" FontSize="13" Foreground="#222222" VerticalAlignment="Center" />
+            <Button x:Name="BoardClearButton" Visibility="Collapsed" Grid.Column="1" Content="删除当前范围…" Click="BoardClearClick" IsEnabled="False" FontSize="12" Padding="8,2" MinHeight="24" Height="24" CornerRadius="12" Background="Transparent" BorderBrush="#D9D9D9" Foreground="#666666" />
+           </Grid>
+           <TextBlock x:Name="BoardEmpty" Text="还没有消息，输入一条试试。" Foreground="#888888" FontSize="13" Height="98" VerticalAlignment="Center" Padding="7,20" />
+           <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="BoardMessages">
+             <ItemsControl.ItemTemplate>
+              <DataTemplate>
+               <Grid Height="45" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                 <ColumnDefinition />
+                 <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Content="{Binding RawText}" Tag="{Binding}" Click="BoardOpenClick" Background="Transparent" BorderThickness="0" Padding="7,5" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" FontSize="13" Foreground="#111111" ToolTipService.ToolTip="{Binding Detail}" AutomationProperties.Name="{Binding Detail}" />
+                <Button Grid.Column="1" Tag="{Binding}" Click="BoardDeleteClick" Width="34" Height="32" MinWidth="0" Padding="9" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="删除这条消息" AutomationProperties.Name="删除这条消息">
+                 <Viewbox Width="9" Height="9">
+                  <SymbolIcon Symbol="Cancel" Foreground="#666666" />
+                 </Viewbox>
+                </Button>
+               </Grid>
+              </DataTemplate>
+             </ItemsControl.ItemTemplate>
+            </ItemsControl>
+           </ScrollViewer>
+           <Border BorderBrush="#ECECEC" BorderThickness="0,1,0,0" Margin="0,18,0,16" />
+          </StackPanel>
+         </Expander>
+         <TextBlock x:Name="BoardSummary" FontSize="12" Foreground="#666666" TextWrapping="Wrap" />
+         <TextBlock x:Name="BoardAction" FontSize="12" Foreground="#426653" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+        </StackPanel>
+        <Expander x:Name="BoardAnalysisExpander" Header="消息趋势与分类" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+         <StackPanel Spacing="18">
+          <Grid ColumnSpacing="12">
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition />
+            <ColumnDefinition />
+            <ColumnDefinition />
+           </Grid.ColumnDefinitions>
+           <Border Style="{StaticResource Card}" Padding="18,15">
+            <StackPanel Spacing="7">
+             <TextBlock Text="范围内消息" FontSize="12" Foreground="#5D7365" />
+             <TextBlock x:Name="OverviewTotal" Text="0" FontSize="30" FontWeight="SemiBold" />
+             <HyperlinkButton Content="查看全部 →" Tag="all" Click="OverviewOpenClick" Padding="0" Foreground="#178462" FontSize="11" HorizontalAlignment="Left" />
+            </StackPanel>
+           </Border>
+           <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18,15">
+            <StackPanel Spacing="7">
+             <TextBlock Text="已识别消息" FontSize="12" Foreground="#5D7365" />
+             <TextBlock x:Name="OverviewRecognized" Text="0" FontSize="30" FontWeight="SemiBold" Foreground="#178462" />
+             <HyperlinkButton Content="查看已识别 →" Tag="recognized" Click="OverviewOpenClick" Padding="0" Foreground="#178462" FontSize="11" HorizontalAlignment="Left" />
+            </StackPanel>
+           </Border>
+           <Border Grid.Column="2" Style="{StaticResource Card}" Padding="18,15">
+            <StackPanel Spacing="7">
+             <TextBlock Text="未归类消息" FontSize="12" Foreground="#5D7365" />
+             <TextBlock x:Name="OverviewUnknown" Text="0" FontSize="30" FontWeight="SemiBold" Foreground="#A46B20" />
+             <HyperlinkButton Content="继续人工判断 →" Tag="unknown" Click="OverviewOpenClick" Padding="0" Foreground="#178462" FontSize="11" HorizontalAlignment="Left" />
+            </StackPanel>
+           </Border>
+           <Border Grid.Column="3" Style="{StaticResource Card}" Padding="18,15">
+            <StackPanel Spacing="7">
+             <TextBlock Text="已识别 · 待复核" FontSize="12" Foreground="#5D7365" />
+             <TextBlock x:Name="OverviewPending" Text="0" FontSize="30" FontWeight="SemiBold" />
+             <HyperlinkButton Content="去复核 →" Tag="pending" Click="OverviewOpenClick" Padding="0" Foreground="#178462" FontSize="11" HorizontalAlignment="Left" />
+            </StackPanel>
+           </Border>
+          </Grid>
+          <Grid x:Name="OverviewChartLayout" ColumnSpacing="18" RowSpacing="18">
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.8*" />
+            <ColumnDefinition />
+           </Grid.ColumnDefinitions>
+           <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+           </Grid.RowDefinitions>
+           <Border x:Name="OverviewTrendCard" Style="{StaticResource Card}" VerticalAlignment="Top">
+            <StackPanel Spacing="12">
+             <Grid>
+              <Grid.ColumnDefinitions>
+               <ColumnDefinition />
+               <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="消息数量趋势" FontSize="18" FontWeight="SemiBold" />
+              <TextBlock x:Name="OverviewGrain" Grid.Column="1" FontSize="11" Foreground="#5D7365" VerticalAlignment="Center" />
+             </Grid>
+             <TextBlock x:Name="OverviewTrendNote" FontSize="11" Foreground="#5D7365" TextWrapping="Wrap" />
+             <Border Background="#F7FAF7" CornerRadius="10" Padding="12">
+              <Grid x:Name="OverviewTrendGrid" Height="188" />
+             </Border>
+             <Expander Header="查看趋势数据表" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+              <ScrollViewer MaxHeight="180">
+               <ItemsControl x:Name="OverviewTrendTable">
+                <ItemsControl.ItemTemplate>
+                 <DataTemplate>
+                  <TextBlock Text="{Binding Display}" Margin="0,5" FontSize="12" IsTextSelectionEnabled="True" />
+                 </DataTemplate>
+                </ItemsControl.ItemTemplate>
+               </ItemsControl>
+              </ScrollViewer>
+             </Expander>
+            </StackPanel>
+           </Border>
+           <Border x:Name="OverviewCategoryCard" Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top">
+            <StackPanel Spacing="12">
+             <TextBlock Text="消息分类" FontSize="18" FontWeight="SemiBold" />
+             <TextBlock Text="按当前分类统计；展示前6项" FontSize="11" Foreground="#5D7365" />
+             <ItemsControl x:Name="OverviewCategoryList" ItemTemplate="{StaticResource OverviewCountTemplate}" />
+             <TextBlock x:Name="OverviewCategoryEmpty" Text="所选范围暂无消息" Foreground="#5D7365" FontSize="12" TextWrapping="Wrap" />
+             <TextBlock x:Name="OverviewReviewSummary" FontSize="12" Foreground="#5D7365" TextWrapping="Wrap" />
+            </StackPanel>
+           </Border>
+          </Grid>
+          <Grid x:Name="OverviewBottomLayout" ColumnSpacing="18" RowSpacing="18">
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition />
+           </Grid.ColumnDefinitions>
+           <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+           </Grid.RowDefinitions>
+           <Border x:Name="OverviewGroupsCard" Style="{StaticResource Card}" VerticalAlignment="Top">
+            <StackPanel Spacing="12">
+             <TextBlock Text="会话与来源" FontSize="18" FontWeight="SemiBold" />
+             <TextBlock x:Name="OverviewGroupSummary" FontSize="12" Foreground="#5D7365" TextWrapping="Wrap" />
+             <ItemsControl x:Name="OverviewGroupList" ItemTemplate="{StaticResource OverviewCountTemplate}" />
+             <TextBlock x:Name="OverviewSourceSummary" FontSize="12" Foreground="#5D7365" TextWrapping="Wrap" />
+            </StackPanel>
+           </Border>
+           <Border x:Name="OverviewRecentCard" Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top">
+            <StackPanel Spacing="12">
+             <TextBlock Text="范围内最近消息" FontSize="18" FontWeight="SemiBold" />
+             <TextBlock Text="最多6条；点击消息打开原文与复核结果" FontSize="11" Foreground="#5D7365" />
+            </StackPanel>
+           </Border>
+          </Grid>
+          <Grid>
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+           </Grid.ColumnDefinitions>
+           <TextBlock Text="仅统计本软件已保存消息，手动输入按录入时间；当前状态统计不等于识别准确率。" Foreground="#5D7365" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" />
+           <Button x:Name="OverviewExportButton" Grid.Column="1" Content="导出总览 CSV" Click="OverviewExportClick" IsEnabled="False" />
+          </Grid>
+         </StackPanel>
+        </Expander>
+       </StackPanel>
+      </StackPanel>
+     </ScrollViewer>
+     <ScrollViewer x:Name="InputPage" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <Grid x:Name="InputLayout" ColumnSpacing="18" RowSpacing="18">
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="1.08*" />
+        <ColumnDefinition Width="*" />
+       </Grid.ColumnDefinitions>
+       <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+       </Grid.RowDefinitions>
+       <Border x:Name="InputCard" Style="{StaticResource Card}" VerticalAlignment="Top">
+        <StackPanel Spacing="17">
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Spacing="5">
+           <HyperlinkButton Content="← 返回统计总览" Tag="overview" Click="WorkspaceRouteClick" HorizontalAlignment="Left" />
+           <TextBlock Text="原始消息" FontSize="18" FontWeight="SemiBold" />
+           <TextBlock Text="保留原文，识别后再逐项检查" FontSize="12" Foreground="#5D7365" />
+          </StackPanel>
+          <HyperlinkButton Grid.Column="1" Content="填入示例" Click="DemoClick" Foreground="#178462" Padding="8,0" VerticalAlignment="Top" />
+         </Grid>
+         <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition />
+          </Grid.ColumnDefinitions>
+          <TextBox x:Name="InputGroup" Header="群组名称" PlaceholderText="选填，例如：测试群" MaxLength="100" TextChanged="InputContextChanged" />
+          <ComboBox x:Name="InputMode" Grid.Column="1" Header="输入方式" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="InputModeChanged">
+           <ComboBoxItem Content="单条消息" />
+           <ComboBoxItem Content="按行批量（每行一条）" />
+          </ComboBox>
+         </Grid>
+         <TextBox x:Name="InputText" PlaceholderText="在这里输入或粘贴消息…" AcceptsReturn="True" TextWrapping="Wrap" Height="245" MaxLength="32768" TextChanged="InputTextChanged" Background="#FAFCFA" FontSize="16" Padding="14" />
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="InputSource" Text="来源：手动输入" FontSize="11" Foreground="#5D7365" />
+          <TextBlock Grid.Column="1" Text="具体号码 1–49" FontSize="11" Foreground="#5D7365" />
+         </Grid>
+         <Grid ColumnSpacing="10">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition />
+          </Grid.ColumnDefinitions>
+          <Button Content="开始识别" Click="PreviewClick" Style="{StaticResource AccentButtonStyle}" Background="#178462" Foreground="White" HorizontalAlignment="Stretch" Padding="16,12" FontWeight="SemiBold" />
+          <Button Grid.Column="1" Content="识别并保存" Click="SubmitClick" HorizontalAlignment="Stretch" Background="#F2F7F3" BorderBrush="#E1EBE3" />
+         </Grid>
+         <Border Background="#F2F7F3" CornerRadius="9" Padding="12">
+          <TextBlock Text="支持连字符、斜杠、米/元、中文金额与尾数组。按行模式会拆分换行；一条消息自身有换行时请选择单条。" TextWrapping="Wrap" FontSize="11" Foreground="#5D7365" />
+         </Border>
+        </StackPanel>
+       </Border>
+       <Border x:Name="PreviewCard" Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top">
+        <StackPanel Spacing="15">
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="识别结果" FontSize="18" FontWeight="SemiBold" />
+          <Border Grid.Column="1" Background="#EDF6EF" CornerRadius="5" Padding="7,4">
+           <TextBlock Text="原文对照" FontSize="10" Foreground="#178462" />
+          </Border>
+         </Grid>
+         <TextBlock x:Name="PreviewCategory" Text="等待输入消息" FontSize="21" FontWeight="SemiBold" Foreground="#178462" TextWrapping="Wrap" />
+         <TextBlock x:Name="PreviewEvidence" Text="结果会逐项展示在这里。无法明确识别的内容会完整保留到未归类列表。" TextWrapping="Wrap" FontSize="12" Foreground="#5D7365" IsTextSelectionEnabled="True" />
+         <TextBlock x:Name="PreviewWarnings" TextWrapping="Wrap" FontSize="12" Foreground="#A46B20" />
+         <Border x:Name="PreviewEmpty" Background="#F7FAF7" CornerRadius="12" Padding="22,34">
+          <StackPanel Spacing="14" HorizontalAlignment="Center">
+           <SymbolIcon Symbol="Find" Foreground="#A7BFAE" Width="30" Height="30" />
+           <TextBlock x:Name="PreviewEmptyTitle" Text="先输入，再识别" FontSize="14" Foreground="#5D7365" HorizontalAlignment="Center" />
+           <TextBlock x:Name="PreviewEmptyDetail" Text="每一个结果都可以人工确认和纠正" FontSize="11" Foreground="#5D7365" TextAlignment="Center" />
+          </StackPanel>
+         </Border>
+         <Grid x:Name="PreviewTableHeader" Visibility="Collapsed" Padding="4,4">
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="号码 / 尾组" Foreground="#5D7365" FontSize="11" />
+          <TextBlock Grid.Column="1" Text="单项金额" Foreground="#5D7365" FontSize="11" HorizontalAlignment="Right" />
+         </Grid>
+         <ScrollViewer MaxHeight="335" VerticalScrollBarVisibility="Auto">
+          <ItemsControl x:Name="PreviewItems" ItemTemplate="{StaticResource ResultRow}" />
+         </ScrollViewer>
+         <ItemsControl x:Name="BatchResultList" ItemTemplate="{StaticResource BatchTemplate}" Visibility="Collapsed" />
+         <HyperlinkButton Content="打开刚保存的消息 →" Click="OpenLastClick" Foreground="#178462" Padding="0,4" HorizontalAlignment="Left" />
+         <TextBlock Text="自动识别与人工确认分别标记；原文和修改记录始终保留。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="11" />
+        </StackPanel>
+       </Border>
       </Grid>
-      <TextBlock x:Name="DetailEvidence" TextWrapping="Wrap" FontSize="12" Foreground="#5D7365" IsTextSelectionEnabled="True"/>
-      <Expander Header="纠正字段与保存经验" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"><StackPanel Spacing="12" Padding="0,4">
-       <TextBox x:Name="CorrectionCategory" Header="人工分类" PlaceholderText="指定或纠正类别" MaxLength="80"/><ComboBox x:Name="CorrectionKind" Header="字段类型" SelectedIndex="0" HorizontalAlignment="Stretch"><ComboBoxItem Content="具体号码（1–49）"/><ComboBoxItem Content="尾数组（0–9，不展开）"/></ComboBox>
-       <TextBox x:Name="CorrectionNumbers" Header="号码 / 尾组清单" PlaceholderText="空格、逗号或换行分隔" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="8192"/><TextBox x:Name="CorrectionAmount" Header="单项金额" PlaceholderText="按原文核对" MaxLength="20"/><TextBox x:Name="ReviewNote" Header="复核备注（选填）" MaxLength="1000"/>
-       <CheckBox x:Name="RememberCheck"><TextBlock Text="保存为同群、同原文经验，不套用到其他号码或金额" TextWrapping="Wrap" FontSize="12"/></CheckBox><Button Content="保存人工纠正" Click="CorrectClick" HorizontalAlignment="Left"/>
-      </StackPanel></Expander>
-      <Expander Header="原自动结果与复核历史" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"><StackPanel Spacing="13"><TextBlock x:Name="DetailAutomatic" TextWrapping="Wrap" IsTextSelectionEnabled="True" FontSize="12"/><TextBlock x:Name="HistoryText" Text="尚无记录" TextWrapping="Wrap" FontSize="12" Foreground="#5D7365" IsTextSelectionEnabled="True"/><StackPanel Orientation="Horizontal" Spacing="9"><Button Content="撤销复核" Click="UndoClick"/><Button Content="重新识别" Click="ReclassifyClick"/></StackPanel></StackPanel></Expander>
-     </StackPanel></ScrollViewer></Grid></Border>
+     </ScrollViewer>
+     <Grid x:Name="MessageWorkspace" Grid.Row="2" Visibility="Collapsed" RowSpacing="20">
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto" />
+       <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <Grid ColumnSpacing="12" BorderBrush="#D8DFE5" BorderThickness="0,0,0,1">
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition />
+        <ColumnDefinition Width="Auto" />
+       </Grid.ColumnDefinitions>
+       <StackPanel Orientation="Horizontal" Spacing="8">
+        <ToggleButton x:Name="AllMessagesTab" Content="全部消息" Tag="messages" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" FontSize="20" Padding="14,10" MinHeight="56" />
+        <ToggleButton x:Name="RecognizedMessagesTab" Content="已识别" Tag="recognized" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" FontSize="20" Padding="14,10" MinHeight="56" />
+        <ToggleButton x:Name="UnknownMessagesTab" Content="待处理" Tag="unknown" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" FontSize="20" Padding="14,10" MinHeight="56" />
+        <ToggleButton Visibility="Collapsed" x:Name="AuditMessagesTab" Content="复核与排除" Tag="audit" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" />
+       </StackPanel>
+       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+        <TextBlock x:Name="MessageCounts" FontSize="13" Foreground="#52665B" VerticalAlignment="Center" />
+       </StackPanel>
+      </Grid>
+      <Grid x:Name="ReviewPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="20">
+       <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+       </Grid.RowDefinitions>
+       <StackPanel Spacing="0">
+        <Grid ColumnSpacing="16" x:Name="MessageToolbar" RowSpacing="12">
+         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="2*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="0.6*" />
+          <ColumnDefinition Width="Auto" />
+         </Grid.ColumnDefinitions>
+         <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+         </Grid.RowDefinitions>
+         <ComboBox x:Name="ReviewMarketBox" Grid.Column="1" SelectionChanged="ReviewClassificationChanged" HorizontalAlignment="Stretch" SelectedIndex="0" FontSize="20" MinHeight="52" Padding="18,8,14,8">
+          <ComboBoxItem Content="全部彩种" Tag="" />
+          <ComboBoxItem Content="澳门" Tag="澳门" />
+          <ComboBoxItem Content="新澳门" Tag="新澳门" />
+          <ComboBoxItem Content="待确认" Tag="待确认" />
+         </ComboBox>
+         <ComboBox x:Name="ReviewConversationBox" Grid.Column="2" PlaceholderText="全部会话" SelectionChanged="ReviewConversationChanged" HorizontalAlignment="Stretch" FontSize="20" MinHeight="52" Padding="18,8,14,8" />
+         <Button x:Name="ReviewDateButton" Grid.Column="3" Tag="messages" Click="DateRangeClick" MinWidth="0" FontSize="20" MinHeight="52" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="18,8,14,8">
+          <Grid>
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+           </Grid.ColumnDefinitions>
+           <TextBlock x:Name="ReviewDateLabel" Text="全部时间" FontSize="20" TextTrimming="CharacterEllipsis" />
+           <FontIcon Grid.Column="1" FontFamily="Segoe MDL2 Assets" Glyph="" FontSize="12" Margin="10,0,0,0" />
+          </Grid>
+         </Button>
+         <Button Grid.Column="5" Click="ExportViewClick" Foreground="#00865D" Background="White" BorderBrush="#00865D" Width="186" FontSize="16" MinHeight="52" x:Name="MessageExportButton">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+           <SymbolIcon Symbol="Share" Width="18" />
+           <TextBlock Text="导出记录" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#00865D" />
+          </StackPanel>
+         </Button>
+         <Grid x:Name="MessageSearchContainer">
+          <TextBox x:Name="SearchBox" PlaceholderText="搜索消息内容" AutomationProperties.Name="搜索原文或类别" TextChanged="MessageFilterChanged" FontSize="20" MinHeight="52" Padding="56,7,14,7" />
+          <SymbolIcon Symbol="Find" Width="22" HorizontalAlignment="Left" Margin="20,0,0,0" IsHitTestVisible="False" Foreground="#667085" />
+         </Grid>
+        </Grid>
+        <TextBox x:Name="GroupSearchBox" Grid.Column="1" PlaceholderText="筛选群组" AutomationProperties.Name="筛选群组" Visibility="Collapsed" />
+        <Border x:Name="ReviewTimeFilterBar" Background="#EDF6EF" CornerRadius="8" Padding="10,6" Visibility="Collapsed">
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition />
+           <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="ReviewTimeFilterText" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="清除时间/来源限制" Click="ClearReviewTimeClick" Padding="8,5" FontSize="11" />
+         </Grid>
+        </Border>
+       </StackPanel>
+       <Grid x:Name="ReviewLayout" Grid.Row="1" ColumnSpacing="14" Margin="-4,0,-4,0">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="290" />
+         <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Card}" Padding="0" CornerRadius="6" x:Name="MessageTablePanel">
+         <Grid>
+          <Grid.RowDefinitions>
+           <RowDefinition Height="*" />
+           <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <ListView x:Name="MessageList" Grid.Row="0" ItemTemplate="{StaticResource MessageTemplate}" SelectionChanged="MessageSelected" SelectionMode="Single" Header="消息记录" HeaderTemplate="{StaticResource MessageTableHeader}" ItemContainerStyle="{StaticResource ReferenceMessageItem}" />
+          <Grid Grid.Row="1" Padding="24,14,14,24" ColumnSpacing="8">
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+           </Grid.ColumnDefinitions>
+           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+            <Button x:Name="MessagePreviousButton" Tag="-1" Click="MessagePageClick" MinHeight="44" MinWidth="44" Width="44" Padding="6" AutomationProperties.Name="上一页">
+             <SymbolIcon Symbol="Back" Width="14" />
+            </Button>
+            <StackPanel x:Name="MessagePageButtons" Orientation="Horizontal" Spacing="6" />
+            <TextBlock x:Name="MessagePageText" Text="1" VerticalAlignment="Center" Margin="8,0" Visibility="Collapsed" />
+            <Button x:Name="MessageNextButton" Tag="1" Click="MessagePageClick" MinHeight="44" MinWidth="44" Width="44" Padding="6" AutomationProperties.Name="下一页">
+             <SymbolIcon Symbol="Forward" Width="14" />
+            </Button>
+           </StackPanel>
+           <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <TextBlock x:Name="ListCaption" Margin="0" Foreground="#667085" FontSize="20" TextWrapping="Wrap" ToolTipService.ToolTip="每页显示50条，导出包含当前筛选范围的全部记录。" VerticalAlignment="Center" />
+            <Button MinHeight="32" Padding="6" ToolTipService.ToolTip="更多记录操作" AutomationProperties.Name="更多记录操作">
+             <Button.Flyout>
+              <MenuFlyout>
+               <MenuFlyoutItem Text="抽查一条" Click="RandomReviewClick" />
+               <MenuFlyoutItem Text="复核与排除" Tag="audit" Click="WorkspaceRouteClick" />
+              </MenuFlyout>
+             </Button.Flyout>
+             <SymbolIcon Symbol="More" Width="16" />
+            </Button>
+           </StackPanel>
+          </Grid>
+         </Grid>
+        </Border>
+        <Border Grid.Column="1" Style="{StaticResource Card}" Padding="22" CornerRadius="6" x:Name="DetailCard">
+         <Grid RowSpacing="18" x:Name="DetailCardGrid">
+          <Grid.RowDefinitions>
+           <RowDefinition Height="Auto" />
+           <RowDefinition Height="*" />
+           <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <StackPanel Spacing="8">
+           <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition />
+             <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="DetailTitle" Text="选择一条消息" FontSize="24" FontWeight="Bold" TextWrapping="Wrap" />
+            <Border x:Name="DetailStatusBadge" Grid.Column="1" Background="#E0F5EB" CornerRadius="12" Padding="8,4" VerticalAlignment="Top" Visibility="Collapsed">
+             <TextBlock x:Name="DetailStatusText" FontSize="16" Foreground="#00865D" />
+            </Border>
+           </Grid>
+           <TextBlock x:Name="DetailContext" FontSize="18" Foreground="#4B5563" TextWrapping="Wrap" />
+          </StackPanel>
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" x:Name="DetailContentScroll">
+           <StackPanel Spacing="20" x:Name="DetailContentStack">
+            <Grid x:Name="DetailComparison" ColumnSpacing="20" RowSpacing="20">
+             <Grid.ColumnDefinitions>
+              <ColumnDefinition />
+              <ColumnDefinition />
+             </Grid.ColumnDefinitions>
+             <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+             </Grid.RowDefinitions>
+             <StackPanel x:Name="OriginalPane" Spacing="10">
+              <TextBlock Text="原始消息" Foreground="#111827" FontSize="20" />
+              <Border Background="#F4F6F8" BorderBrush="#D6DDE3" BorderThickness="1" CornerRadius="6" Padding="12,10">
+               <TextBlock x:Name="DetailBody" TextWrapping="Wrap" MaxHeight="160" FontSize="20" IsTextSelectionEnabled="True" MaxLines="4" TextTrimming="CharacterEllipsis" />
+              </Border>
+             </StackPanel>
+             <StackPanel x:Name="StructuredPane" Grid.Column="1" Spacing="22">
+              <TextBlock x:Name="DetailClassification" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="Collapsed" />
+              <Grid RowSpacing="6">
+               <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="0.4*" />
+                <ColumnDefinition Width="0.6*" />
+               </Grid.ColumnDefinitions>
+               <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+               </Grid.RowDefinitions>
+               <TextBlock Text="彩种" FontSize="20" VerticalAlignment="Center" Grid.Row="0" />
+               <TextBlock Text="" FontSize="20" VerticalAlignment="Center" x:Name="DetailMarketValue" Grid.Row="0" Grid.Column="1" />
+               <TextBlock Text="玩法" FontSize="20" VerticalAlignment="Center" Grid.Row="1" />
+               <TextBlock Text="" FontSize="20" VerticalAlignment="Center" x:Name="DetailPlayValue" Grid.Row="1" Grid.Column="1" />
+              </Grid>
+              <Border BorderBrush="#D6DDE3" BorderThickness="1" CornerRadius="6">
+               <StackPanel>
+                <Grid Background="#F1F4F6" MinHeight="44">
+                 <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="0.4*" />
+                  <ColumnDefinition Width="0.6*" />
+                 </Grid.ColumnDefinitions>
+                 <Border Grid.Column="0" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,6">
+                  <TextBlock Text="号码" FontSize="18" VerticalAlignment="Center" FontWeight="SemiBold" />
+                 </Border>
+                 <Border Grid.Column="1" BorderBrush="#E0E5EA" BorderThickness="0,0,0,0" Padding="12,6">
+                  <TextBlock Text="单项金额" FontSize="18" VerticalAlignment="Center" FontWeight="SemiBold" />
+                 </Border>
+                </Grid>
+                <ItemsControl x:Name="DetailItems" ItemTemplate="{StaticResource DetailResultRow}" />
+                <Grid Background="#F4F6F8" MinHeight="48">
+                 <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="0.4*" />
+                  <ColumnDefinition Width="0.6*" />
+                 </Grid.ColumnDefinitions>
+                 <Border Grid.Column="0" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,6">
+                  <TextBlock Text="合计" FontSize="20" VerticalAlignment="Center" FontWeight="Bold" />
+                 </Border>
+                 <Border Grid.Column="1" BorderBrush="#E0E5EA" BorderThickness="0,0,0,0" Padding="12,6">
+                  <TextBlock Text="" FontSize="22" VerticalAlignment="Center" FontWeight="Bold" Foreground="#00865D" x:Name="DetailTotalAmount" />
+                 </Border>
+                </Grid>
+               </StackPanel>
+              </Border>
+             </StackPanel>
+            </Grid>
+            <TextBlock x:Name="DetailSummary" TextWrapping="Wrap" FontSize="13" Foreground="#9A6700" />
+            <Expander x:Name="CorrectionExpander" Visibility="Collapsed" Collapsed="CorrectionCollapsed" Header="修改号码与金额" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+             <StackPanel Spacing="12" Padding="0,4">
+              <TextBox x:Name="CorrectionCategory" Visibility="Collapsed" Header="人工分类" MaxLength="80" />
+              <ComboBox x:Name="CorrectionKind" Header="类型" SelectedIndex="0" HorizontalAlignment="Stretch">
+               <ComboBoxItem Content="号码（1–49）" />
+               <ComboBoxItem Content="尾数组（0–9）" />
+              </ComboBox>
+              <TextBox x:Name="CorrectionNumbers" Header="号码 / 尾组" PlaceholderText="用空格或逗号分隔" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="8192" />
+              <TextBox x:Name="CorrectionAmount" Header="每项金额（元）" MaxLength="20" />
+              <TextBox x:Name="ReviewNote" Header="备注（选填）" MaxLength="1000" />
+              <CheckBox x:Name="RememberCheck" Content="记住这条原文的处理结果" />
+              <Button Content="保存修改" Click="CorrectClick" HorizontalAlignment="Left" Style="{StaticResource AccentButtonStyle}" />
+             </StackPanel>
+            </Expander>
+           </StackPanel>
+          </ScrollViewer>
+          <ScrollViewer x:Name="DetailFooterScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+           <StackPanel Spacing="20">
+            <Grid ColumnSpacing="8">
+             <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.5*" />
+              <ColumnDefinition />
+             </Grid.ColumnDefinitions>
+             <Button x:Name="EditSelectedButton" Click="EditResultDialogClick" IsEnabled="False" Foreground="#00865D" BorderBrush="#00865D" Background="White" HorizontalAlignment="Stretch" MinHeight="56" FontSize="16" VerticalAlignment="Stretch">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+               <SymbolIcon Symbol="Edit" Width="18" />
+               <TextBlock Text="修改结果" FontSize="20" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#00865D" x:Name="EditSelectedLabel" />
+              </StackPanel>
+             </Button>
+             <Button x:Name="DetailMoreButton" IsEnabled="False" HorizontalAlignment="Stretch" Grid.Column="1" MinHeight="56" FontSize="16" VerticalAlignment="Stretch">
+              <Button.Flyout>
+               <MenuFlyout>
+                <MenuFlyoutItem x:Name="ConfirmSelectionAction" Text="标记已核对" Click="ConfirmClick" IsEnabled="False" />
+                <MenuFlyoutItem x:Name="ReturnSelectionAction" Text="转为待处理" Click="ReturnClick" IsEnabled="False" />
+                <MenuFlyoutItem Text="批量修改与同文经验" Click="EditSelectedClick" />
+               </MenuFlyout>
+              </Button.Flyout>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+               <SymbolIcon Symbol="More" Width="18" />
+               <TextBlock Text="更多" FontSize="20" VerticalAlignment="Center" />
+              </StackPanel>
+             </Button>
+            </Grid>
+            <Border BorderBrush="#E0E5EA" BorderThickness="0,1,0,0" Margin="0,4,0,0">
+             <Expander x:Name="ReviewDetailsExpander" Header="来源与修改记录" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Style="{StaticResource ReferenceHistoryExpander}">
+              <StackPanel Spacing="14">
+               <TextBlock Text="完整原文" FontWeight="SemiBold" />
+               <TextBlock x:Name="DetailRaw" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+               <TextBlock x:Name="DetailMetadata" FontSize="12" Foreground="#52665B" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+               <TextBlock x:Name="DetailEvidence" FontSize="12" Foreground="#52665B" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+               <TextBlock x:Name="DetailAutomatic" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+               <TextBlock x:Name="HistoryText" Text="尚无修改记录" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+               <StackPanel Orientation="Horizontal" Spacing="9">
+                <Button Content="撤销复核" Click="UndoClick" />
+                <Button Content="重新识别" Click="ReclassifyClick" />
+               </StackPanel>
+              </StackPanel>
+             </Expander>
+            </Border>
+           </StackPanel>
+          </ScrollViewer>
+         </Grid>
+        </Border>
+       </Grid>
+      </Grid>
+      <local:AuditWorkspace x:Name="AuditPage" Grid.Row="1" Visibility="Collapsed" />
+     </Grid>
+     <Grid x:Name="SettingsWorkspace" Grid.Row="2" Visibility="Collapsed" RowSpacing="14">
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto" />
+       <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <StackPanel Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+       <ToggleButton x:Name="ParserSettingsTab" Content="解析设置" Tag="parser" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" />
+       <ToggleButton x:Name="AlertSettingsTab" Content="提醒与启动" Tag="alerts" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" />
+       <ToggleButton x:Name="DataSettingsTab" Content="导入与备份" Tag="data" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" />
+       <ToggleButton x:Name="RuleSettingsTab" Content="关键词规则" Tag="rules" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" Visibility="Collapsed" />
+       <ToggleButton x:Name="ReceiveSettingsTab" Content="高级诊断" Tag="receive" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" Visibility="Collapsed" />
+      </StackPanel>
+      <ScrollViewer x:Name="RulesPage" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+       <Grid ColumnSpacing="18">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition />
+         <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+         <StackPanel Spacing="15">
+          <TextBlock Text="已保存规则" FontSize="18" FontWeight="SemiBold" />
+          <TextBlock Text="号码金额按完整格式识别，普通文本按关键词分类。规则冲突时交给人工判断。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="12" />
+          <ListView x:Name="RuleList" SelectionChanged="RuleSelected" Height="330">
+           <ListView.ItemTemplate>
+            <DataTemplate>
+             <TextBlock Text="{Binding Display}" TextWrapping="Wrap" Margin="5,13" FontSize="13" />
+            </DataTemplate>
+           </ListView.ItemTemplate>
+          </ListView>
+          <Button Content="新增分类规则" Click="NewRuleClick" HorizontalAlignment="Left" />
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top">
+         <StackPanel Spacing="14">
+          <TextBlock Text="编辑规则" FontSize="18" FontWeight="SemiBold" />
+          <TextBox x:Name="RuleName" Header="规则名称" MaxLength="100" />
+          <TextBox x:Name="RuleCategory" Header="分类名称" MaxLength="80" />
+          <TextBox x:Name="RuleTerms" Header="关键词（逗号或换行分隔，任一命中）" AcceptsReturn="True" TextWrapping="Wrap" Height="100" MaxLength="3000" />
+          <TextBox x:Name="RuleGroup" Header="适用群名称或群ID（留空为全部）" MaxLength="255" />
+          <CheckBox x:Name="RuleEnabled" Content="启用这条规则" IsChecked="True" />
+          <CheckBox x:Name="RuleAlert" Content="命中时桌面提醒（仅新接收消息）" />
+          <StackPanel Orientation="Horizontal" Spacing="9">
+           <Button Content="保存规则" Click="SaveRuleClick" Style="{StaticResource AccentButtonStyle}" />
+           <Button Content="删除规则" Click="DeleteRuleClick" />
+          </StackPanel>
+          <TextBlock Text="更新规则不会自动覆盖已经人工确认的消息。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="11" />
+         </StackPanel>
+        </Border>
+       </Grid>
+      </ScrollViewer>
+      <ScrollViewer x:Name="DataPage" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+       <StackPanel Spacing="16">
+        <Border Background="White" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="6" Padding="18">
+         <StackPanel Spacing="16">
+          <TextBlock Text="本地数据" FontSize="20" FontWeight="SemiBold" />
+          <TextBlock Text="数据保存方式　　　　本机数据库" />
+          <TextBlock Text="数据保留　　　　　　持续保留，不按天清空" />
+          <TextBlock Text="历史对账　　　　　　按日期查询明细与金额" />
+          <Grid>
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+           </Grid.ColumnDefinitions>
+           <TextBlock Text="保存位置　　　　　　本机数据目录" VerticalAlignment="Center" />
+           <Button Grid.Column="1" Content="打开文件夹" Click="OpenDataFolderClick" />
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+           <Button Content="备份数据库" Click="BackupClick" MinWidth="220" />
+           <Button Content="恢复备份" Click="RestoreClick" MinWidth="220" />
+          </StackPanel>
+          <TextBlock Text="不自动上传，不进行云端同步。" FontSize="13" Foreground="#667085" />
+         </StackPanel>
+        </Border>
+        <Border Background="White" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="6" Padding="18">
+         <StackPanel x:Name="DataImportActions" Spacing="12">
+          <TextBlock Text="导入与导出" FontSize="20" FontWeight="SemiBold" />
+          <TextBlock Text="支持TXT、CSV、JSON；先预览，再确认导入。" FontSize="13" Foreground="#667085" />
+          <StackPanel x:Name="DataImportButtons" Orientation="Horizontal" Spacing="10">
+           <Button x:Name="ChooseImportButton" Content="选择导入文件" Click="ChooseImportClick" Style="{StaticResource AccentButtonStyle}" />
+           <Button Content="导出原始记录" Click="ExportClick" />
+          </StackPanel>
+         </StackPanel>
+        </Border>
+        <Expander Header="数据清理" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+         <StackPanel Spacing="12">
+          <Button Content="删除总览当前范围的消息…" Click="BoardClearClick" HorizontalAlignment="Left" Foreground="Firebrick" />
+          <Button Content="清空全部消息和人工经验…" Click="ClearClick" HorizontalAlignment="Left" Foreground="Firebrick" />
+         </StackPanel>
+        </Expander>
+        <TextBlock Text="统计Excel请从总览按所选范围导出。" FontSize="13" Foreground="#667085" />
+        <StackPanel x:Name="DataLegacyPreview" Visibility="Collapsed">
+         <TextBlock x:Name="DatabasePathText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="#5D7365" FontSize="12" />
+         <Button x:Name="CommitImportButton" Content="确认导入" Click="CommitImportClick" IsEnabled="False" />
+         <TextBlock x:Name="ImportStatusText" Text="先选择文件并查看预览，再确认导入。" TextWrapping="Wrap" />
+         <ItemsControl x:Name="ImportPreviewList" ItemTemplate="{StaticResource BatchTemplate}" />
+        </StackPanel>
+       </StackPanel>
+      </ScrollViewer>
+      <local:ReceiveWorkspace x:Name="ReceivePage" Grid.Row="1" Visibility="Collapsed" />
+      <local:AlertsWorkspace x:Name="AlertPage" Grid.Row="1" Visibility="Collapsed" />
+      <local:ParserWorkspace x:Name="ParserPage" Grid.Row="1" Visibility="Collapsed" />
+     </Grid>
+     <Grid x:Name="WeChatAccountsPage" Grid.Row="2" Visibility="Collapsed" RowSpacing="16">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <Grid ColumnSpacing="12">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <StackPanel Spacing="8">
+        <TextBlock Text="选择要连接的微信，再到监控名单开启需要的群。" FontSize="16" TextWrapping="Wrap"/>
+        <TextBlock x:Name="WeChatAccountStatus" Text="正在检测已打开的微信…" Foreground="#667085" TextWrapping="Wrap"/>
+       </StackPanel>
+       <Button Grid.Column="1" Content="刷新微信" Click="RefreshWeChatAccountsClick" VerticalAlignment="Top"/>
+      </Grid>
+      <Border Grid.Row="1" Background="White" BorderBrush="#D6DFDD" BorderThickness="1" CornerRadius="6" Padding="16">
+       <StackPanel Spacing="6">
+        <TextBlock x:Name="WeChatSelectionSummary" Text="尚未选择微信" FontWeight="SemiBold" FontSize="16"/>
+        <TextBlock Text="可先点“定位窗口”确认是哪一个微信。仅连接选中客户端；登录身份确认后，加载该账号独立的群开关和本地记录。" TextWrapping="Wrap" Foreground="#667085"/>
+       </StackPanel>
+      </Border>
+      <Grid Grid.Row="2">
+       <TextBlock x:Name="WeChatAccountsEmpty" Text="没有检测到可访问的微信主进程，请先打开电脑版微信。" Visibility="Collapsed" Foreground="#667085" TextWrapping="Wrap" Margin="16"/>
+       <ListView x:Name="WeChatAccountsList" SelectionMode="None" IsItemClickEnabled="False" HorizontalContentAlignment="Stretch" Background="Transparent" AutomationProperties.Name="可选择的微信客户端">
+        <ListView.ItemTemplate><DataTemplate>
+         <Border Background="White" BorderBrush="#D6DFDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,12">
+          <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+           <StackPanel Spacing="7">
+            <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding Metadata}" TextWrapping="Wrap" Foreground="#667085"/>
+            <TextBlock Text="{Binding Status}" Foreground="#168564" TextWrapping="Wrap"/>
+           </StackPanel>
+           <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+            <Button Content="{Binding ConnectLabel}" Tag="{Binding Process}" IsEnabled="{Binding CanConnect}" Click="ConnectWeChatClick" Style="{StaticResource AccentButtonStyle}" MinWidth="132"/>
+            <Button Content="定位窗口" Tag="{Binding Process}" Click="LocateWeChatClick" MinWidth="132"/>
+           </StackPanel>
+          </Grid>
+         </Border>
+        </DataTemplate></ListView.ItemTemplate>
+       </ListView>
+      </Grid>
+     </Grid>
+     <local:MonitorWorkspace x:Name="MonitorPage" Grid.Row="2" Visibility="Collapsed" />
+     <InfoBar x:Name="Notice" Grid.Row="3" IsOpen="False" IsClosable="True" Severity="Informational" Title="消息助手" />
     </Grid>
    </Grid>
-   <ScrollViewer x:Name="RulesPage" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"><Grid ColumnSpacing="18"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-    <Border Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel Spacing="15"><TextBlock Text="已保存规则" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="号码金额按完整格式识别，普通文本按关键词分类。规则冲突时交给人工判断。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="12"/><ListView x:Name="RuleList" SelectionChanged="RuleSelected" Height="330"><ListView.ItemTemplate><DataTemplate><TextBlock Text="{Binding Display}" TextWrapping="Wrap" Margin="5,13" FontSize="13"/></DataTemplate></ListView.ItemTemplate></ListView><Button Content="新增分类规则" Click="NewRuleClick" HorizontalAlignment="Left"/></StackPanel></Border>
-    <Border Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel Spacing="14"><TextBlock Text="编辑规则" FontSize="18" FontWeight="SemiBold"/><TextBox x:Name="RuleName" Header="规则名称" MaxLength="100"/><TextBox x:Name="RuleCategory" Header="分类名称" MaxLength="80"/><TextBox x:Name="RuleTerms" Header="关键词（逗号或换行分隔，任一命中）" AcceptsReturn="True" TextWrapping="Wrap" Height="100" MaxLength="3000"/><TextBox x:Name="RuleGroup" Header="适用群组（留空为全部）" MaxLength="100"/><CheckBox x:Name="RuleEnabled" Content="启用这条规则" IsChecked="True"/><StackPanel Orientation="Horizontal" Spacing="9"><Button Content="保存规则" Click="SaveRuleClick" Style="{StaticResource AccentButtonStyle}"/><Button Content="删除规则" Click="DeleteRuleClick"/></StackPanel><TextBlock Text="更新规则不会自动覆盖已经人工确认的消息。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="11"/></StackPanel></Border>
-   </Grid></ScrollViewer>
-   <ScrollViewer x:Name="DataPage" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"><Border Style="{StaticResource Card}" VerticalAlignment="Top"><StackPanel Spacing="18">
-    <TextBlock Text="本地保存与备份" FontSize="20" FontWeight="SemiBold"/><TextBlock x:Name="DatabasePathText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="#5D7365" FontSize="12"/><TextBlock Text="原文、规则、识别字段与复核历史保存在本机 SQLite，退出后保留。数据库未加密，请妥善保管数据目录和备份。默认保存在当前Windows用户目录，升级程序保留数据。" TextWrapping="Wrap" Foreground="#5D7365"/>
-    <TextBlock Text="导入文本" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="TXT每个非空行一条；CSV使用text、group、time列；JSON支持消息数组和本软件导出文件。仅支持UTF-8，最多5MB / 10000条。导入统一标记为手动导入，重新识别，不沿用文件里的识别结果或微信ID。" FontSize="12" Foreground="#52665B" TextWrapping="Wrap"/>
-    <StackPanel Orientation="Horizontal" Spacing="10"><Button x:Name="ChooseImportButton" Content="选择TXT / CSV / JSON" Click="ChooseImportClick"/><Button x:Name="CommitImportButton" Content="确认导入" Click="CommitImportClick" IsEnabled="False"/></StackPanel><TextBlock x:Name="ImportStatusText" Text="先选择文件并查看预览，再确认导入。" TextWrapping="Wrap"/><ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="ImportPreviewList" ItemTemplate="{StaticResource BatchTemplate}"/></ScrollViewer>
-    <StackPanel Orientation="Horizontal" Spacing="10"><Button Content="导出全部消息 JSON" Click="ExportClick"/><Button Content="备份数据库" Click="BackupClick"/><Button Content="恢复数据库备份…" Click="RestoreClick"/></StackPanel><TextBlock Text="恢复前自动停止接收，并保存当前数据库的备份。恢复后自动接收保持关闭，请核对群配置后再开启。导入和恢复是不同操作；再次导入同一来源、群组、原文及时间的记录会去重。" TextWrapping="Wrap" FontSize="12" Foreground="#52665B"/><Border BorderBrush="#E8EEE9" BorderThickness="0,1,0,0" Margin="0,4"/><TextBlock Text="数据清理" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="清空消息会一并删除复核历史和同文经验，保留关键词规则。已导出文件需自行管理。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="12"/><Button Content="清空消息和人工经验…" Click="ClearClick" HorizontalAlignment="Left" Foreground="#A65043"/><TextBlock Text="真实接收限已开启群的新文字；图片、语音和超长消息完整性尚未验收。不提供结算。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="12"/>
-   </StackPanel></Border></ScrollViewer>
-   <local:ReceiveWorkspace x:Name="ReceivePage" Grid.Row="2" Visibility="Collapsed"/>
-   <local:MonitorWorkspace x:Name="MonitorPage" Grid.Row="2" Visibility="Collapsed"/>
-   <InfoBar x:Name="Notice" Grid.Row="3" IsOpen="False" IsClosable="True" Severity="Informational" Title="消息助手"/>
   </Grid>
  </Grid>
 </Window>

@@ -16,4 +16,14 @@ int wmain(int argc,wchar_t** argv){if(argc!=2)return 2;HMODULE module=LoadLibrar
  Check(call(reinterpret_cast<uint64_t>(context),0,0,0)==0x71839217AA000001ULL,"RCX context and full-width return preserved");Check(state->records==3&&state->groups==2&&state->invalid==0,"group IDs selected from heap and SSO strings, friend excluded");
  Check(state->rows[0].name[0]==0&&state->rows[1].name[0]==0,"no guessed names or message body fields accessed");call(reinterpret_cast<uint64_t>(context),0,0,0);Check(state->groups==2,"repeated ID vector deduplicates metadata");
  (*reinterpret_cast<uintptr_t*>(context+64))++;call(reinterpret_cast<uint64_t>(context),0,0,0);Check(state->invalid==1,"invalid 32-byte vector stride rejected");
- Check(stop(nullptr)==0&&state->restored&&!state->stopTimeout,"session observer stops and restores");Check(memcmp(original,reinterpret_cast<void*>(&Dispatch),16)==0,"original bytes restored");auto before=state->calls;call(0,0,0,0);Check(before==state->calls,"no observations after revoke");Check(FreeLibrary(module)!=0,"synthetic module unloads");printf("PASS %d synthetic recent-session ID checks; no actual client/list claimed.\n",count);return 0;}
+ Check(stop(nullptr)==0&&state->restored&&!state->stopTimeout,"session observer stops and restores");Check(memcmp(original,reinterpret_cast<void*>(&Dispatch),16)==0,"original bytes restored");auto before=state->calls;call(0,0,0,0);Check(before==state->calls,"no observations after revoke");
+ state->config.consent=1;state->config.epoch=2;
+ Check(attach(reinterpret_cast<void*>(&Dispatch))==0,"stopped retained observer rearms without reloading");
+ Check(state->groups==0&&state->calls==0&&state->rows[0].room[0]==0,"new round never reuses previous login rows");
+ Check(attach(reinterpret_cast<void*>(&Dispatch))==ERROR_BUSY,"active observer cannot be rearmed");
+ NativeString next[1]{};next[0].Set("next_session@chatroom");*reinterpret_cast<uintptr_t*>(context+56)=reinterpret_cast<uintptr_t>(next);*reinterpret_cast<uintptr_t*>(context+64)=reinterpret_cast<uintptr_t>(next)+sizeof(next);
+ Check(call(reinterpret_cast<uint64_t>(context),0,0,0)==0x71839217AA000001ULL&&state->groups==1&&!strcmp(state->rows[0].room,"next_session@chatroom"),"fresh result contains only the next round group");
+ Check(stop(nullptr)==0&&state->restored&&!state->stopTimeout,"second round stops and restores");
+ state->config.consent=1;state->config.epoch=3;Check(attach(reinterpret_cast<void*>(&Dispatch))==0,"empty refresh can start after populated round");Check(stop(nullptr)==0&&state->groups==0&&state->rows[0].room[0]==0&&state->restored,"empty refresh is empty rather than stale success");
+ // Like production, retain the restored trampoline until this lab process exits.
+ printf("PASS %d synthetic recent-session ID checks; no actual client/list claimed.\n",count);return 0;}

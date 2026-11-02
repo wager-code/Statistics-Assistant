@@ -1,2 +1,2 @@
 namespace MessageAssistant.Receiving;
-public static class GroupNameParserManifest {public const string DllSha256="44E1DC5F4297CA3B40A93A69D5BF287776FF54B5FEFF51AA6E6F62D31CF95CC5";}
+public static class GroupNameParserManifest {public const string DllSha256="2BA6FBCE61DF23C1426C6AE4CA45B6CA5F2DC9605EC419F89B41E6C2A240BAA5";}

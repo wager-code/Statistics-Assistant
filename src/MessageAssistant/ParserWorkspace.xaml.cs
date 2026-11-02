@@ -1,0 +1,40 @@
+using MessageAssistant.Core;
+using MessageAssistant.Storage;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+namespace MessageAssistant;
+public sealed partial class ParserWorkspace:UserControl
+{
+ private MessageStore? store;private string[] macau=[],newMacau=[];
+ public ParserWorkspace(){InitializeComponent();}
+ public void Configure(MessageStore source){if(store==source)return;store=source;Reload();}
+ internal void Reload(){if(store is null)return;var p=store.ParsingConfiguration();macau=p.MacauAliases.ToArray();newMacau=p.NewMacauAliases.ToArray();EachEnabled.IsChecked=p.Each;SlashEnabled.IsChecked=p.Slash;BuyEnabled.IsChecked=p.Buy;TailEnabled.IsChecked=p.Tails;MiEnabled.IsChecked=p.Mi;RenderAliases();Status.Text="";}
+ private ParserConfiguration Draft()=>new(macau.ToArray(),newMacau.ToArray(),EachEnabled.IsChecked==true,SlashEnabled.IsChecked==true,BuyEnabled.IsChecked==true,TailEnabled.IsChecked==true,MiEnabled.IsChecked==true);
+ private void RenderAliases(){NewAliasesText.Text=string.Join("、",newMacau);MacauAliasesText.Text=string.Join("、",macau);NewAliasChips.ItemsSource=newMacau;MacauAliasChips.ItemsSource=macau;}
+ private void TabClick(object sender,RoutedEventArgs e){int index=int.Parse((string)((FrameworkElement)sender).Tag);AliasTab.IsChecked=index==0;UnitTab.IsChecked=index==1;FormatTab.IsChecked=index==2;AliasPanel.Visibility=index==0?Visibility.Visible:Visibility.Collapsed;UnitPanel.Visibility=index==1?Visibility.Visible:Visibility.Collapsed;FormatPanel.Visibility=index==2?Visibility.Visible:Visibility.Collapsed;}
+ private async Task EditAliases(string market,bool append=false)
+ {
+  var choice=new ComboBox{Header="标准彩种",ItemsSource=new[]{"新澳门","澳门"},SelectedIndex=market=="澳门"?1:0,IsEnabled=append,HorizontalAlignment=HorizontalAlignment.Stretch};
+  var input=new TextBox{Header="对应写法（每行一个）",Text=string.Join("\n",market=="澳门"?macau:newMacau),AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinHeight=120,MaxLength=500};
+  choice.SelectionChanged+=(_,_)=>input.Text=string.Join("\n",choice.SelectedIndex==0?newMacau:macau);
+  var error=new TextBlock{TextWrapping=TextWrapping.Wrap};var panel=new StackPanel{Spacing=14};panel.Children.Add(choice);panel.Children.Add(input);panel.Children.Add(new TextBlock{Text="优先匹配较长名称。保存后用于新消息，历史不自动改写。",TextWrapping=TextWrapping.Wrap});panel.Children.Add(error);
+  var dialog=new ContentDialog{XamlRoot=XamlRoot,Title=append?"添加彩种别名":"编辑彩种别名",Content=panel,PrimaryButtonText="保存别名",CloseButtonText="取消"};
+  dialog.PrimaryButtonClick+=(_,args)=>{try{var values=input.Text.Split(['\n',',','，','、'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);var draft=choice.SelectedIndex==0?Draft() with{NewMacauAliases=values}:Draft() with{MacauAliases=values};draft.Validate();macau=draft.MacauAliases;newMacau=draft.NewMacauAliases;RenderAliases();Status.Text="别名已编辑，请点击保存规则后生效。";}catch(ArgumentException ex){error.Text=ex.Message;args.Cancel=true;}};
+  await DialogPresentation.ShowAsync(dialog);
+ }
+ private async void EditAliasesClick(object sender,RoutedEventArgs e)=>await EditAliases((string)((FrameworkElement)sender).Tag);
+ private async void AddAliasClick(object sender,RoutedEventArgs e)=>await EditAliases("新澳门",true);
+ internal void SelectPreviewTab(int index)=>TabClick(new Button{Tag=index.ToString()},new());
+ internal void AssertPreviewTabs()=>MainWindow.AssertTabVisuals(AliasTab,UnitTab,FormatTab);
+ internal Task PreviewAliasDialogAsync()=>EditAliases("新澳门");
+ private async void EditUnitClick(object sender,RoutedEventArgs e){var enabled=new CheckBox{Content="将“米”按“元”识别（1:1）",IsChecked=MiEnabled.IsChecked};var dialog=new ContentDialog{XamlRoot=XamlRoot,Title="金额单位",Content=enabled,PrimaryButtonText="确定",CloseButtonText="取消"};if(await DialogPresentation.ShowAsync(dialog)==ContentDialogResult.Primary)MiEnabled.IsChecked=enabled.IsChecked;}
+ private void SaveClick(object sender,RoutedEventArgs e){try{store?.SaveParsingConfiguration(Draft());Status.Text="规则已保存在本机；历史消息未修改。";}catch(Exception ex)when(ex is ArgumentException or InvalidOperationException){Status.Text=ex.Message;}}
+ private void CancelClick(object sender,RoutedEventArgs e)=>Reload();
+ private void TestClick(object sender,RoutedEventArgs e){try{var result=MessageClassification.Parse(TestText.Text,Draft());TestResult.Text=result.IsRecognized?$"彩种　{MessageClassification.Market(result)}\n玩法　{MessageClassification.Play(result)}\n号码　{string.Join("、",result.Items.Select(x=>x.TargetDisplay))}\n单项金额　{string.Join("、",result.Items.Select(x=>x.Amount).Distinct())}元\n合计　{NumberBoardCsv.Money(result.Items.Sum(x=>x.Amount))}元":result.Evidence;}catch(ArgumentException ex){TestResult.Text=ex.Message;}}
+ internal object RunSmoke()
+ {
+  if(store is null)throw new InvalidOperationException("Synthetic store required");var count=store.Stats().Total;TestText.Text="新澳特码07.19各20米";TestClick(this,new());if(!TestResult.Text.Contains("40元")||store.Stats().Total!=count)throw new InvalidOperationException("Parser preview wrote data or failed");
+  TestText.Text="07.19各20米";TestClick(this,new());if(!TestResult.Text.Contains("彩种　澳门")||!TestResult.Text.Contains("40元")||store.Stats().Total!=count)throw new InvalidOperationException("Unmarked preview must default to Macau without writing messages");
+  SlashEnabled.IsChecked=false;SaveClick(this,new());if(store.ParsingConfiguration().Slash)throw new InvalidOperationException("Parser configuration did not persist");Reload();SlashEnabled.IsChecked=true;SaveClick(this,new());return new{LocalSettings=true,DefaultMarketMacau=true,PreviewNeverWritesMessages=true,RealWeChatRead=false};
+ }
+}

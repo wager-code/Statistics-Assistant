@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -10,6 +11,7 @@ TOP = (".gitignore", "AGENTS.md", "Directory.Build.props", "global.json", "NuGet
 FOLDERS = ("src", "tests", "scripts", "docs", "third_party", "samples")
 SKIP = {"bin", "obj", "packages", "artifacts", "deliverables", "data", "test-data", "local-only", ".git", "__pycache__"}
 BLOCKED = {".exe", ".dll", ".obj", ".pdb", ".lib", ".exp", ".zip", ".7z", ".msix", ".msixbundle", ".pfx", ".p12", ".pem", ".key", ".cer", ".bak", ".log", ".pyc"}
+EXPERIMENT_DEFAULTS = {"scripts/Test-ConfiguredGroupControl.ps1", "src/MessageAssistant/IdentityValidationWorkspace.xaml", "src/MessageAssistant/ReceiveWorkspace.xaml", "src/MessageAssistant.Receiving/TargetPreviewProfile.cs", "src/NativeGroupReceiver/NativeProfile.h", "src/NativeIdentityProbe/Program.cs"}
 
 def oid(kind, data):
     return hashlib.sha1(kind.encode() + b" " + str(len(data)).encode() + b"\0" + data).hexdigest()
@@ -29,6 +31,11 @@ def main():
         if path.suffix.lower() in BLOCKED or ".db" in path.name.lower():
             continue
         data = path.read_bytes()
+        # Export old single-group experiments with a synthetic default. Keep
+        # machine-specific live diagnostic targets out of shared source; the
+        # configured production receiver uses the selected group's real grant.
+        if relative in EXPERIMENT_DEFAULTS:
+            data = re.sub(rb"(?<![A-Za-z0-9_])[1-9][0-9]{9,15}@chatroom", b"10000000000@chatroom", data)
         if len(data) > 2 * 1024 * 1024:
             raise RuntimeError(f"Unexpected large source file: {relative}")
         sha = oid("blob", data)

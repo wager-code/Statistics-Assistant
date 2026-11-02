@@ -1,12 +1,169 @@
-<Application x:Class="MessageAssistant.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
- <Application.Resources><ResourceDictionary>
-  <ResourceDictionary.MergedDictionaries><XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls"/></ResourceDictionary.MergedDictionaries>
-  <Color x:Key="SystemAccentColor">#178462</Color>
-  <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#178462"/>
-  <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#167653"/>
-  <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#126449"/>
-  <SolidColorBrush x:Key="AccentButtonBackground" Color="#178462"/>
-  <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#167653"/>
-  <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#126449"/>
- </ResourceDictionary></Application.Resources>
+<Application xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:ns2="using:Microsoft.UI.Xaml.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="MessageAssistant.App">
+ <Application.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries>
+    <ns2:XamlControlsResources />
+   </ResourceDictionary.MergedDictionaries>
+   <FontFamily x:Key="ContentControlThemeFontFamily">Microsoft YaHei UI</FontFamily>
+   <FontFamily x:Key="PivotHeaderItemFontFamily">Microsoft YaHei UI</FontFamily>
+   <Style TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+   </Style>
+   <Style TargetType="TextBox">
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+   </Style>
+   <Style TargetType="ComboBox">
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+   </Style>
+   <Color x:Key="SystemAccentColor">#178462</Color>
+   <x:Double x:Key="ContentDialogMaxWidth">780</x:Double>
+   <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#178462" />
+   <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#167653" />
+   <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#126449" />
+   <SolidColorBrush x:Key="AccentButtonBackground" Color="#178462" />
+   <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#167653" />
+   <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#126449" />
+   <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#00865D" />
+   <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#007550" />
+   <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#006646" />
+   <SolidColorBrush x:Key="PivotHeaderItemFocusPipeFill" Color="#00865D" />
+   <SolidColorBrush x:Key="PivotHeaderItemForegroundSelected" Color="#00865D" />
+   <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#00865D" />
+   <Style TargetType="Button">
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="CornerRadius" Value="5" />
+   </Style>
+   <Style x:Key="ReferenceNavigationItem" TargetType="ListBoxItem">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="MinHeight" Value="48" />
+    <Setter Property="Margin" Value="0,4" />
+    <Setter Property="Template">
+     <Setter.Value>
+      <ControlTemplate TargetType="ListBoxItem">
+       <Grid x:Name="NavRow" Background="Transparent" CornerRadius="6">
+        <VisualStateManager.VisualStateGroups>
+         <VisualStateGroup x:Name="SelectionStates">
+          <VisualState x:Name="Unselected" />
+          <VisualState x:Name="Selected">
+           <VisualState.Setters>
+            <Setter Target="NavRow.Background" Value="#E4F4ED" />
+            <Setter Target="NavIndicator.Visibility" Value="Visible" />
+           </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="SelectedUnfocused">
+           <VisualState.Setters>
+            <Setter Target="NavRow.Background" Value="#E4F4ED" />
+            <Setter Target="NavIndicator.Visibility" Value="Visible" />
+           </VisualState.Setters>
+          </VisualState>
+         </VisualStateGroup>
+         <VisualStateGroup x:Name="CommonStates">
+          <VisualState x:Name="Normal" />
+          <VisualState x:Name="PointerOver" />
+          <VisualState x:Name="Disabled" />
+         </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <Border x:Name="NavIndicator" Width="3" Background="#00865D" HorizontalAlignment="Left" Margin="0,7" CornerRadius="2" Visibility="Collapsed" />
+        <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="Stretch" />
+       </Grid>
+      </ControlTemplate>
+     </Setter.Value>
+    </Setter>
+   </Style>
+   <Style x:Key="ReferenceTab" TargetType="ToggleButton">
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="MinHeight" Value="42" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Template">
+     <Setter.Value>
+      <ControlTemplate TargetType="ToggleButton">
+       <Border x:Name="TabRoot" Background="Transparent" Padding="{TemplateBinding Padding}" BorderBrush="#00865D" BorderThickness="0">
+        <VisualStateManager.VisualStateGroups>
+         <VisualStateGroup x:Name="CommonStates">
+          <VisualState x:Name="Normal">
+           <VisualState.Setters>
+            <Setter Target="TabRoot.BorderThickness" Value="0" />
+            <Setter Target="TabContent.Foreground" Value="#111827" />
+            <Setter Target="TabContent.FontWeight" Value="Normal" />
+           </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="PointerOver">
+           <VisualState.Setters>
+            <Setter Target="TabRoot.BorderThickness" Value="0" />
+            <Setter Target="TabContent.Foreground" Value="#111827" />
+            <Setter Target="TabContent.FontWeight" Value="Normal" />
+           </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="Pressed">
+           <VisualState.Setters>
+            <Setter Target="TabRoot.BorderThickness" Value="0" />
+            <Setter Target="TabContent.Foreground" Value="#111827" />
+            <Setter Target="TabContent.FontWeight" Value="Normal" />
+           </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="Disabled">
+           <VisualState.Setters>
+            <Setter Target="TabRoot.BorderThickness" Value="0" />
+            <Setter Target="TabContent.Foreground" Value="#111827" />
+            <Setter Target="TabContent.FontWeight" Value="Normal" />
+           </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="Checked">
+           <VisualState.Setters>
+            <Setter Target="TabRoot.BorderThickness" Value="0,0,0,2" />
+            <Setter Target="TabContent.Foreground" Value="#00865D" />
+            <Setter Target="TabContent.FontWeight" Value="SemiBold" />
+           </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="CheckedPointerOver">
+           <VisualState.Setters>
+            <Setter Target="TabRoot.BorderThickness" Value="0,0,0,2" />
+            <Setter Target="TabContent.Foreground" Value="#00865D" />
+            <Setter Target="TabContent.FontWeight" Value="SemiBold" />
+           </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="CheckedPressed">
+           <VisualState.Setters>
+            <Setter Target="TabRoot.BorderThickness" Value="0,0,0,2" />
+            <Setter Target="TabContent.Foreground" Value="#00865D" />
+            <Setter Target="TabContent.FontWeight" Value="SemiBold" />
+           </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="CheckedDisabled">
+           <VisualState.Setters>
+            <Setter Target="TabRoot.BorderThickness" Value="0,0,0,2" />
+            <Setter Target="TabContent.Foreground" Value="#00865D" />
+            <Setter Target="TabContent.FontWeight" Value="SemiBold" />
+           </VisualState.Setters>
+          </VisualState>
+         </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <ContentPresenter x:Name="TabContent" Content="{TemplateBinding Content}" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+       </Border>
+      </ControlTemplate>
+     </Setter.Value>
+    </Setter>
+   </Style>
+   <Style x:Key="ReferenceSegment" TargetType="ToggleButton">
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#D5DDE3" />
+    <Setter Property="Foreground" Value="#111827" />
+    <Setter Property="Template">
+     <Setter.Value>
+      <ControlTemplate TargetType="ToggleButton">
+       <Border x:Name="SegmentRoot" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="5" Padding="{TemplateBinding Padding}">
+        <ContentPresenter x:Name="SegmentContent" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+       </Border>
+      </ControlTemplate>
+     </Setter.Value>
+    </Setter>
+   </Style>
+  </ResourceDictionary>
+ </Application.Resources>
 </Application>

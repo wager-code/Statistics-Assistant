@@ -11,11 +11,18 @@ using NativeCounterProbe;
 // UI-owned anonymous-pipe child. Never redirect this experiment's stdout to a log/file:
 // Receipt frames contain ONLY the consented target group's text, for its in-memory review UI.
 if(args.Length==1&&args[0]=="--self-check")return SelfCheck.Run();
+if(args.Length==4&&args[0]=="--probe-account-identity"&&int.TryParse(args[1],out int accountPid)&&long.TryParse(args[2],out long accountStarted)&&args[3]=="--agree-account-identity"){
+ if(!Console.IsOutputRedirected)return 2;
+ try{using var accountTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(12));var accountSample=await new WeChatAccountProbe().ReadAsync(new(accountPid,accountStarted),accountTimeout.Token);Console.WriteLine(JsonSerializer.Serialize(accountSample));return 0;}
+ catch{return 4;}
+}
 if(args.Length==3&&args[0]=="--discover-groups"&&int.TryParse(args[1],out int groupPid)&&args[2]=="--agree-group-metadata-only")return GroupDiscoveryProgram.Run(groupPid);
 if(args.Length==3&&args[0]=="--discover-groups-ui"&&int.TryParse(args[1],out int uiGroupPid)&&args[2]=="--agree-group-metadata-only")return GroupDiscoveryProgram.Run(uiGroupPid,1);
 if(args.Length==3&&args[0]=="--discover-session-ids"&&int.TryParse(args[1],out int sessionPid)&&args[2]=="--agree-group-metadata-only")return GroupDiscoveryProgram.Run(sessionPid,2);
 if(args.Length==3&&args[0]=="--discover-group-names-parser"&&int.TryParse(args[1],out int namePid)&&args[2]=="--agree-group-metadata-only")return GroupDiscoveryProgram.Run(namePid,3);
-if(args.Length==3&&args[0]=="--discover-group-names-pipeline"&&int.TryParse(args[1],out int pipelinePid)&&args[2]=="--agree-group-metadata-only")return GroupDiscoveryProgram.Run(pipelinePid,4);
+if(args.Length==3&&args[0]=="--enumerate-contact-groups-prepare"&&int.TryParse(args[1],out int preparePid)&&args[2]=="--agree-group-id-name-enumeration")return GroupDiscoveryProgram.Run(preparePid,6);
+if(args.Length==3&&args[0]=="--enumerate-contact-groups"&&int.TryParse(args[1],out int enumeratePid)&&args[2]=="--agree-group-id-name-enumeration")return GroupDiscoveryProgram.Run(enumeratePid,5);
+if(args.Length==3&&args[0]=="--read-known-group-names"&&int.TryParse(args[1],out int pipelinePid)&&args[2]=="--agree-known-group-names")return GroupDiscoveryProgram.Run(pipelinePid,4);
 if(args.Length!=7||args[0]!="--pid"||!int.TryParse(args[1],out int pid)||args[2]!="--room"||
    args[3]!=TargetPreviewProfile.RoomId||args[4]!="--epoch"||!uint.TryParse(args[5],out uint epoch)||epoch==0||args[6]!="--agree-target-text")return 2;
 if(!Console.IsOutputRedirected||!Console.IsInputRedirected)return 2;

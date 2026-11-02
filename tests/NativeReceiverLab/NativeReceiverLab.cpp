@@ -103,6 +103,14 @@ int wmain(int argc,wchar_t** argv) {
     *reinterpret_cast<uint32_t*>(expected.bytes+0x48)=0xffffffffU;extra(vector);Check(state->published==45&&liveStats->clockRejected==1,"future clock rejected");
     *reinterpret_cast<uint32_t*>(expected.bytes+0x48)=200;state->config.heartbeat=0;*reinterpret_cast<uintptr_t*>(expected.bytes+0x20)=savedBody;extra(vector);
     Check(state->published==46&&state->slots[13].epoch==8&&state->bodyReadAttempts==bodyBefore+1,"body enabled only after selected group and metadata checks");
+    Item peer("wxid_synthetic_peer","SYNTHETIC PRIVATE TEXT"),unselectedPeer("wxid_other_peer","not authorized");
+    request->count=1;strcpy_s(request->groups[0].room,"wxid_synthetic_peer");request->groups[0].reserved=1;request->groups[0].epoch=9;
+    Check(apply(nullptr)!=0,"ABI1 cannot silently authorize a private peer");request->abi=2;Check(apply(nullptr)==0,"ABI2 synthetic exact private whitelist applied");
+    *reinterpret_cast<uint32_t*>(peer.bytes+0x6c)|=0x900;*reinterpret_cast<uint32_t*>(peer.bytes+0x48)=200;*reinterpret_cast<uint64_t*>(peer.bytes+0x50)=987654321;peer.Vector(vector);extra(vector);
+    Check(state->published==47&&state->slots[14].epoch==9&&strcmp(state->slots[14].room,"wxid_synthetic_peer")==0&&strcmp(state->slots[14].raw,"SYNTHETIC PRIVATE TEXT")==0,"synthetic private ID and unchanged body stay paired");
+    auto privateReads=state->bodyReadAttempts;unselectedPeer.Vector(vector);*reinterpret_cast<uintptr_t*>(unselectedPeer.bytes+0x20)=1;extra(vector);Check(state->published==47&&state->bodyReadAttempts==privateReads,"unselected private body pointer never accessed");
+    expected.Vector(vector);extra(vector);Check(state->published==47&&state->bodyReadAttempts==privateReads,"private selection never grants any group body");
+    request->count=0;Check(apply(nullptr)==0,"private whitelist can be atomically closed");peer.Vector(vector);extra(vector);Check(state->published==47&&state->bodyReadAttempts==privateReads,"closed private peer rejects subsequent body reads");
     request->count=65;Check(apply(nullptr)!=0,"invalid oversized group policy rejected");
     const uint64_t beforeStop=state->calls;
     using Arm=HANDLE(WINAPI*)(HANDLE);

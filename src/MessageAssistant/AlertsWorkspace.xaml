@@ -1,0 +1,82 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="MessageAssistant.AlertsWorkspace" SizeChanged="LayoutSizeChanged">
+ <ScrollViewer>
+  <Grid ColumnSpacing="18">
+   <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="1.5*" />
+    <ColumnDefinition />
+   </Grid.ColumnDefinitions>
+   <Border Background="White" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="6" Padding="18">
+    <StackPanel Spacing="16">
+     <TextBlock Text="提醒设置" FontSize="20" FontWeight="SemiBold" />
+     <ToggleSwitch x:Name="EnabledOption" Header="桌面提醒" OnContent="" OffContent="" />
+     <TextBlock Text="仅提醒新接收且命中规则的消息。" FontSize="13" Foreground="#667085" TextWrapping="Wrap" />
+     <ToggleSwitch x:Name="QuietOption" Header="静音时段" OnContent="" OffContent="" />
+     <Grid x:Name="TimeRangeLayout" ColumnSpacing="12" RowSpacing="8">
+      <Grid.ColumnDefinitions>
+       <ColumnDefinition />
+       <ColumnDefinition />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto" />
+       <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TimePicker x:Name="QuietStart" Header="开始" ClockIdentifier="24HourClock" Width="242" HorizontalAlignment="Left" />
+      <TimePicker x:Name="QuietEnd" Header="结束" ClockIdentifier="24HourClock" Width="242" HorizontalAlignment="Left" Grid.Column="1" />
+     </Grid>
+     <TextBlock Text="跨午夜静音，命中记录仍保留。" FontSize="13" Foreground="#667085" TextWrapping="Wrap" />
+     <Button x:Name="TestButton" Content="发送测试提醒" Click="TestClick" HorizontalAlignment="Left" Foreground="#00865D" BorderBrush="#00865D" Background="White" />
+     <Border BorderBrush="#E1E6EB" BorderThickness="0,1,0,0" Padding="0,16,0,0">
+      <StackPanel Spacing="12">
+       <TextBlock Text="启动设置" FontSize="20" FontWeight="SemiBold" />
+       <ToggleSwitch x:Name="StartupOption" Header="登录Windows后启动" OnContent="" OffContent="" />
+       <Button x:Name="SaveStartupButton" Content="保存设置" Click="SaveAllSettingsClick" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left" />
+       <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="#667085" FontSize="12" />
+       <TextBlock x:Name="StartupStatus" TextWrapping="Wrap" Foreground="#667085" FontSize="12" />
+      </StackPanel>
+     </Border>
+    </StackPanel>
+   </Border>
+   <Border Grid.Column="1" Background="White" BorderBrush="#D8DFE5" BorderThickness="1" CornerRadius="6" Padding="18">
+    <StackPanel Spacing="16">
+     <TextBlock Text="最近提醒" FontSize="20" FontWeight="SemiBold" />
+     <ListView x:Name="History" MaxHeight="420" AutomationProperties.Name="提醒记录">
+      <ListView.Header>
+       <Grid Background="#F1F4F6" Padding="8">
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition />
+         <ColumnDefinition />
+         <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="时间" />
+        <TextBlock Grid.Column="1" Text="状态" />
+        <TextBlock Grid.Column="2" Text="操作" />
+       </Grid>
+      </ListView.Header>
+      <ListView.ItemTemplate>
+       <DataTemplate>
+        <Grid Padding="4,12" ColumnSpacing="8">
+         <Grid.ColumnDefinitions>
+          <ColumnDefinition />
+          <ColumnDefinition />
+          <ColumnDefinition />
+         </Grid.ColumnDefinitions>
+         <TextBlock Text="{Binding ClockText}" VerticalAlignment="Center" />
+         <TextBlock Grid.Column="1" Text="{Binding ShortStatus}" VerticalAlignment="Center" TextWrapping="Wrap" />
+         <Button Grid.Column="2" Content="查看消息" Click="OpenRowClick" Padding="6,4" Background="Transparent" BorderThickness="0" Foreground="#00865D" />
+        </Grid>
+       </DataTemplate>
+      </ListView.ItemTemplate>
+     </ListView>
+     <TextBlock x:Name="Empty" Text="暂无提醒记录。" Foreground="#667085" />
+     <Expander Header="更多操作" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+      <StackPanel Spacing="10">
+       <Button Content="刷新记录" Click="RefreshClick" />
+       <Button Content="打开所选消息" Click="OpenClick" />
+       <Button Content="清理已结束提醒记录…" Click="ClearClick" />
+      </StackPanel>
+     </Expander>
+    </StackPanel>
+   </Border>
+  </Grid>
+ </ScrollViewer>
+</UserControl>

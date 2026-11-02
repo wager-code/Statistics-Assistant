@@ -27,14 +27,24 @@ public sealed partial class MainWindow
         OverviewStartDate.Date = OverviewTime.Local(today); OverviewEndDate.Date = OverviewTime.Local(today);
         OverviewStartTime.Time = TimeSpan.Zero; OverviewEndTime.Time = new TimeSpan(23, 59, 0);
         _overviewInitializing = false;
+        RefreshOverviewConversations();ClassificationSegments();
         _overviewTimer.Tick += async (_, _) => { if (_page == "overview" && !_overviewLoading) await RefreshOverviewAsync(); };
         _overviewTimer.Start();
         Closed += (_, _) => { _overviewClosed = true; _overviewGeneration++; _overviewCancellation?.Cancel(); _overviewTimer.Stop(); };
     }
-    private OverviewPeriod SelectedPeriod => (OverviewPeriod)OverviewPeriodBox.SelectedIndex;
+    private OverviewPeriod SelectedPeriod => OverviewPeriodBox.SelectedItem is ComboBoxItem item
+        && Enum.TryParse<OverviewPeriod>(item.Tag?.ToString(), out var period) ? period : OverviewPeriod.Today;
+    private void SelectOverviewPeriod(OverviewPeriod period) => OverviewPeriodBox.SelectedItem = OverviewPeriodBox.Items
+        .OfType<ComboBoxItem>().First(item => item.Tag?.ToString() == period.ToString());
     private void UpdateOverviewMode()
     {
-        OverviewSingleDate.Visibility = SelectedPeriod == OverviewPeriod.SingleDate ? Visibility.Visible : Visibility.Collapsed;
+        OverviewSingleDate.Visibility = SelectedPeriod is OverviewPeriod.SingleDate or OverviewPeriod.SelectedWeek or OverviewPeriod.SelectedMonth ? Visibility.Visible : Visibility.Collapsed;
+        OverviewSingleDate.Header = SelectedPeriod switch
+        {
+            OverviewPeriod.SelectedWeek => "选择该周中的一天（周一至周日）",
+            OverviewPeriod.SelectedMonth => "选择该月中的一天（完整自然月）",
+            _ => "选择日期"
+        };
         OverviewCustomPanel.Visibility = SelectedPeriod == OverviewPeriod.Custom ? Visibility.Visible : Visibility.Collapsed;
     }
     private void OverviewPeriodChanged(object sender, SelectionChangedEventArgs e)
@@ -74,11 +84,11 @@ public sealed partial class MainWindow
         }
         else
         {
-            if (SelectedPeriod == OverviewPeriod.SingleDate && OverviewSingleDate.Date is null) throw new ArgumentException("请选择统计日期。");
+            if (SelectedPeriod is OverviewPeriod.SingleDate or OverviewPeriod.SelectedWeek or OverviewPeriod.SelectedMonth && OverviewSingleDate.Date is null) throw new ArgumentException("请选择统计日期。");
             window = OverviewTime.Preset(SelectedPeriod, OverviewTime.LocalNow, OverviewSingleDate.Date?.Date);
         }
         string label = (OverviewPeriodBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "统计范围";
-        return new(window, label, OverviewGroupBox.Text.Trim(), OverviewDemoBox.IsChecked == true);
+        return new(window, label, OverviewGroupBox.Text.Trim(), OverviewDemoBox.IsChecked == true,Market:_overviewMarket,Play:_overviewPlay);
     }
     private async Task RefreshOverviewAsync()
     {
@@ -88,7 +98,7 @@ public sealed partial class MainWindow
         _overviewCancellation = new CancellationTokenSource();
         var token = _overviewCancellation.Token;
         _overviewLoading = true; OverviewBusyRing.IsActive = true;
-        OverviewApplyButton.IsEnabled = false; OverviewExportButton.IsEnabled = false;
+        OverviewApplyButton.IsEnabled = false; OverviewExportButton.IsEnabled = false; AmountExportButton.IsEnabled=false;
         BoardCopyButton.IsEnabled = false; BoardClearButton.IsEnabled = false;
         OverviewStatus.Text = _overviewSnapshot is null ? "正在读取本地统计…" : "正在更新，下方暂时保留上次统计。";
         try
@@ -113,7 +123,7 @@ public sealed partial class MainWindow
             if (!_overviewClosed && generation == _overviewGeneration)
             {
                 _overviewLoading = false; OverviewBusyRing.IsActive = false;
-                OverviewApplyButton.IsEnabled = true; OverviewExportButton.IsEnabled = _overviewSnapshot is not null;
+                OverviewApplyButton.IsEnabled = true; OverviewExportButton.IsEnabled = _overviewSnapshot is not null; AmountExportButton.IsEnabled=_overviewSnapshot is not null&&!_exportingAmounts;
                 BoardCopyButton.IsEnabled = _numberBoardSnapshot is not null; BoardClearButton.IsEnabled = !_boardDeleting && _numberBoardSnapshot?.Keys.Count > 0;
             }
         }
@@ -132,10 +142,10 @@ public sealed partial class MainWindow
         OverviewCategoryList.ItemsSource = snapshot.Categories.Take(6).ToArray();
         OverviewCategoryEmpty.Visibility = snapshot.Categories.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         OverviewReviewSummary.Text = $"已复核 {snapshot.Stats.Reviewed} 条 / 共 {snapshot.Stats.Total} 条；统计的是范围内消息的当前状态。";
-        OverviewGroupSummary.Text = $"涉及 {snapshot.Stats.Groups} 个已指定群组；下方显示前6项，未指定群组单列。";
+        OverviewGroupSummary.Text = $"涉及 {snapshot.Stats.Groups} 个已指定会话；下方显示前6项，未指定群组单列。";
         OverviewGroupList.ItemsSource = snapshot.GroupCounts.Take(6).ToArray();
         OverviewSourceSummary.Text = snapshot.Sources.Count == 0 ? "暂无来源记录" : string.Join(" · ", snapshot.Sources.Select(s => s.Display));
-        OverviewRecentList.ItemsSource = snapshot.Recent;
+        OverviewRecentList.ItemsSource = snapshot.Recent.Take(3).ToArray();
         OverviewRecentEmpty.Visibility = snapshot.Recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         OverviewTrendTable.ItemsSource = snapshot.Trend;
         DrawOverviewTrend(snapshot);
@@ -177,6 +187,7 @@ public sealed partial class MainWindow
     {
         if (_overviewLoading) { Show("正在更新统计，请稍后再打开消息。"); return; }
         _reviewWindow = filter.Window; _reviewIncludeSynthetic = filter.IncludeSynthetic; _reviewPendingOnly = kind == "pending";
+        _reviewMarket=filter.Market;_reviewPlay=filter.Play;
         _reviewScopeName = filter.Label; GroupSearchBox.Text = filter.Group; SearchBox.Text = "";
         _selectedId = selected?.Id;
         SelectPage(kind == "unknown" ? "unknown" : kind is "recognized" or "pending" ? "recognized" : "messages");
@@ -188,14 +199,15 @@ public sealed partial class MainWindow
             OpenOverviewRecords(record.IsRecognized ? "recognized" : "unknown", _overviewSnapshot.Filter, record);
     }
     private void ResetReviewScope()
-    { _reviewWindow = null; _reviewIncludeSynthetic = true; _reviewPendingOnly = false; _reviewScopeName = null; }
+    { _reviewWindow = null; _reviewIncludeSynthetic = true; _reviewPendingOnly = false; _reviewScopeName = null;_reviewMarket=_reviewPlay=""; }
     private void ClearReviewTimeClick(object sender, RoutedEventArgs args) => Run(() => { ResetReviewScope(); RefreshMessages(); });
     private void UpdateReviewScopeHint()
     {
         bool scoped = _reviewScopeName is not null || _reviewWindow is not null || !_reviewIncludeSynthetic || _reviewPendingOnly;
         ReviewTimeFilterBar.Visibility = scoped ? Visibility.Visible : Visibility.Collapsed;
-        ReviewTimeFilterText.Text = (_reviewScopeName ?? "统计范围") + " · " + (_reviewWindow is null ? "全部时间" : OverviewTime.Describe(_reviewWindow))
-            + (_reviewIncludeSynthetic ? " · 含演示" : " · 排除演示") + (_reviewPendingOnly ? " · 仅待复核" : "");
+        string scopeText=_reviewScopeName??"全部时间";
+        if(_reviewWindow is not null)scopeText+=" · "+OverviewTime.Describe(_reviewWindow);else if(scopeText!="全部时间")scopeText+=" · 全部时间";
+        ReviewTimeFilterText.Text = scopeText + (_reviewIncludeSynthetic ? " · 含演示" : " · 排除演示") + (_reviewPendingOnly ? " · 仅待复核" : "");
     }
     private async void OverviewExportClick(object sender, RoutedEventArgs args)
     {

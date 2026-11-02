@@ -1,0 +1,63 @@
+# 开发交接指南
+
+更新日期：2026-11-02。项目为 Windows 原生 C# / WinUI 3 桌面应用，当前开发版本 0.10.1；尚未发布正式 V1。此文档是当前工程入口，历史实验记录和玩法知识库继续保留。
+
+## 接手顺序
+
+1. 阅读根目录 [README](../README.md)、[AGENTS.md](../AGENTS.md)，了解运行边界和数据保护约束。
+2. 阅读 [当前状态与路线图](ROADMAP.md)，区分代码已有、受控实测、待验证和候选需求。
+3. 阅读 [架构](ARCHITECTURE.md)、[玩法知识库](lottery-knowledge/README.md)，再查看对应源码与自动测试。知识库示例不是实现证明。
+4. 在独立合成数据目录构建和验证。不要用真实账号数据库做测试，不要修改正在被微信加载的 DLL。
+
+## 目录与责任
+
+| 目录/入口 | 职责 |
+|---|---|
+| `src/MessageAssistant` | WinUI 页面、公共样式、显示状态、系统适配；主界面通过 MainWindow 的分部文件拆分 |
+| `src/MessageAssistant.Core` | 统一消息模型、ParserConfiguration、MessageClassification、号码金额解析、规则、时间与统计政策 |
+| `src/MessageAssistant.Storage` | SQLite、账号归属、事务去重、人工复核历史、导入导出、备份恢复 |
+| `src/MessageAssistant.Receiving` | 微信选择、账号生命周期、群接收白名单、目录暂存与完成后提交；不引用 WinUI 或 SQLite |
+| `src/Native*` | 精确客户端适配、原生宿主、入口恢复；必须与生成的指纹清单配套构建 |
+| `tests` | 分模块合成检查；界面内自检另外调用同一业务入口并使用隔离数据 |
+| `scripts/Build-FromSource.ps1` | 完整原生构建、检查、指纹生成与主程序发布入口 |
+| `scripts/Verify-V09.ps1` | 托管与原生 WinUI 合成流程；脚本名为历史命名，不代表当前产品版本 |
+| `scripts/Build-Storage.ps1` | 固定输出角色、覆盖前占用核查与归属明确的缓存清理 |
+
+修改 UI 优先看 `MainWindow.xaml`、`MainWindow.Layout.cs`、各 Workspace 与 `MainWindow.*.cs`。修改识别优先看 Core 的解析器及 `tests/MessageAssistant.Tests`。修改接收先看 `WeChatClientSelection`、`AccountSessionCoordinator`、`GroupReceptionController` 和 `GroupDirectoryCoordinator`，不要把进程操作塞入页面控件。
+
+## 当前重要约定
+
+- 数据只在本机 SQLite 保存。不同账号拥有独立工作区；schema4 的归属标记和跨账号备份拒绝不可移除；旧未绑定 schema3 不自动认领。
+- 真实文字按会话稳定 ID 和消息 ID 去重；同文不同 ID 保留。总览、日期范围、导出与范围删除共用同一快照政策。
+- 未写彩种的有效号码金额默认澳门；新奥/新澳/新澳门归新澳门。群和联系人不绑定固定彩种，不继承上一条消息。
+- 旧无彩种数字记录由分类投影归澳门，不改写原始结果与人工历史。人工明确待确认的结果继续待确认。
+- 当前解析的“未注明玩法”不自动推断为平码。知识库中前缀的默认玩法、生肖与期号等仍按路线图接入，不把文档当成程序已支持。
+- 多开时选择一个微信。账号证明、目录与接收使用同一选择器；切换代次立即拒收旧回调，停止完成后才打开新账号库。进程提示不是账号凭据。
+- 微信已连接与正在监控分开显示。零监控群也应显示账号已连接；账号失效不能凭旧 PID 显示已连接。
+- 私聊只有配置/协议/存储基础，生产接收门控仍关闭。没有完整好友自动枚举，不采集好友昵称来填充账号选择列表。
+
+## 构建与验证
+
+环境：Windows x64、`global.json` 指定的 .NET SDK、VS2022 C++ 工具链、Windows SDK。当前原生脚本含 VS Enterprise 路径，新电脑需核对实际安装路径，环境不满足必须报告失败。
+
+```powershell
+pwsh -NoProfile -File scripts/Inspect-Environment.ps1
+pwsh -NoProfile -File scripts/Build-FromSource.ps1 -RunManagedTests
+pwsh -NoProfile -File scripts/Verify-V09.ps1 -ApplicationDirectory '<本次Client输出>' -IncludeAudit -IncludeAccounts
+```
+
+首次接手应做完整构建，以当前原生源代码重新生成配套指纹；不得把本机生成清单与另一份旧 DLL 混用。上传快照把旧单群实验默认 ID 去标识化为 `10000000000@chatroom`，它是合成占位，不是可用微信群。此处理不改变按用户所选白名单接收的生产路径。旧诊断实验的真实目标需要在授权范围内另行配置，不能靠共享的默认值读取任何群。
+
+默认输出复用 `artifacts` 的固定角色；本机 `local-only/build-locations.json` 可映射到既有目录，但不提交。不要为每轮修复克隆源码、生成新版本文件夹或完整便携包。离线依赖在 `packages`，不提交 Git；实际运行不要求用户安装开发 SDK。
+
+## 如何解读测试结果
+
+已有受控实测覆盖单客户端群名、稳定消息 ID、免打扰、关闭后停收、助手重开、历史回看与账号往返隔离；样本有限，不承诺全量长期送达。多微信选择与零群连接状态修复有合成 UI/生命周期检查；多开长期稳定性仍需单独验收。
+
+每次修改记录具体命令、源版本、输出指纹、合成/真实来源和未验证项。`artifacts` 内报告与截图是本机证据，不上传用户数据；不得用编译成功或效果图替代真实运行和收信验收。
+
+## 多人协作与资料保留
+
+同步前读取最新 `main`。保留 `docs/lottery-knowledge` 的原始规则、示例、年份表和功能对照，新增进展写到 ROADMAP，不用旧版本覆盖另一会话。规则冲突先记录，金额作用对象和默认玩法未明确时不得自行扩展。
+
+源码提交不包含 `bin/obj/packages/artifacts/deliverables/local-only`、消息数据库、日志、备份、凭据、证书或安装包。删除历史文件前确认引用和后继文档，保留带日期的历史结论，不把旧实验重新标成当前状态。

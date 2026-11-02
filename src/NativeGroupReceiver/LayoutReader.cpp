@@ -38,6 +38,11 @@ void CountRoute(ReceiverSnapshot& state, const char* room) {
 }
 }
 namespace receiver {
+bool ValidPeer(const char* text) {
+    const auto length=strnlen_s(text,256);if(!length||length>=256)return false;
+    for(size_t i=0;i<length;i++){const char c=text[i];if(!((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='_'||c=='-'))return false;}
+    return true;
+}
 bool ValidRoom(const char* text) {
     const auto length = strnlen_s(text, 256);
     constexpr char suffix[] = "@chatroom";
@@ -63,14 +68,17 @@ void ObserveVector(const Layout& layout, const void* vector, ReceiverSnapshot& s
             __except(EXCEPTION_EXECUTE_HANDLER) { state.invalid++; continue; }
             char room[256]{}; uint32_t type = 0;
             if (!ItemMetadata(layout,item,type,room)) { state.invalid++; continue; }
-            if (!ValidRoom(room)) continue;
-            state.routeReads++; CountRoute(state,room);
+            const bool groupRoom=ValidRoom(room);
+            if (!groupRoom&&(mode!=ReceiverMode::SelectedGroups||!ValidPeer(room))) continue;
+            if(groupRoom){state.routeReads++; CountRoute(state,room);}
             // No body pointer is read until exact target ID, consent, mode, type and current epoch are checked.
             uint32_t grant=state.config.epoch,sent=0,bits=0;uint64_t messageId=0;
             if(mode==ReceiverMode::SelectedGroups) {
                 const ReceiverGroupEntry* chosen=nullptr;
                 for(uint32_t n=0;n<ReceiverActiveGroups.count;n++)if(strcmp(room,ReceiverActiveGroups.groups[n].room)==0){chosen=&ReceiverActiveGroups.groups[n];break;}
                 if(!chosen){ReceiverLiveStatistics.notSelected++;continue;}
+                if(chosen->reserved!=(groupRoom?0u:1u)){state.invalid++;continue;}
+                if(!groupRoom){state.routeReads++;CountRoute(state,room);}
                 if(type!=1)continue;
                 __try {bits=*reinterpret_cast<const uint32_t*>(item+0x6c);if((bits&0x900)==0x900){sent=*reinterpret_cast<const uint32_t*>(item+0x48);messageId=*reinterpret_cast<const uint64_t*>(item+0x50);}}
                 __except(EXCEPTION_EXECUTE_HANDLER){state.invalid++;continue;}

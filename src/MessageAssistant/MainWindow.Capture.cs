@@ -60,12 +60,12 @@ public sealed partial class MainWindow
         SelectPage("overview"); await RefreshOverviewAsync();
         await CaptureRootAsync(directory, "07-overview-empty.png");
         SeedOverviewCaptureData();
-        OverviewDemoBox.IsChecked = true; OverviewPeriodBox.SelectedIndex = 2; await RefreshOverviewAsync();
+        OverviewDemoBox.IsChecked = true; SelectOverviewPeriod(OverviewPeriod.Last7Days); await RefreshOverviewAsync();
         OverviewPage.ChangeView(null, 0, null);
         await CaptureRootAsync(directory, "08-overview-seven-days.png");
         if (_overviewSnapshot?.Trend.Count != 7 || _overviewSnapshot.Stats.Total != 33)
             throw new InvalidOperationException("Overview capture fixture statistics mismatch.");
-        _overviewInitializing = true; OverviewPeriodBox.SelectedIndex = 7;
+        _overviewInitializing = true; SelectOverviewPeriod(OverviewPeriod.Custom);
         var yesterday = OverviewTime.LocalNow.Date.AddDays(-1);
         OverviewStartDate.Date = OverviewTime.Local(yesterday); OverviewEndDate.Date = OverviewTime.Local(yesterday);
         OverviewStartTime.Time = new(9, 0, 0); OverviewEndTime.Time = new(12, 0, 0);
@@ -79,7 +79,7 @@ public sealed partial class MainWindow
         await CaptureRootAsync(directory, "11-overview-compact.png");
         // A separate synthetic reference state; this process can only start with a new database.
         Store.ClearMessages();
-        _overviewInitializing = true; OverviewPeriodBox.SelectedIndex = 8; OverviewGroupBox.Text = "";
+        _overviewInitializing = true; SelectOverviewPeriod(OverviewPeriod.AllTime); OverviewGroupBox.Text = "";
         OverviewDemoBox.IsChecked = true; _overviewInitializing = false; UpdateOverviewMode();
         Service.Submit("07.19.31.43各三十", "演示群组", MessageOrigin.Synthetic);
         await Task.Delay(15);
@@ -100,7 +100,7 @@ public sealed partial class MainWindow
         await RefreshOverviewAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1380, 1350)); await Task.Delay(250); ApplyAdaptiveLayout();
         await CaptureRootAsync(directory, "15-number-board-tail-unknown.png");
-        _overviewInitializing = true; OverviewPeriodBox.SelectedIndex = 7;
+        _overviewInitializing = true; SelectOverviewPeriod(OverviewPeriod.Custom);
         var currentDay = OverviewTime.LocalNow.Date;
         OverviewStartDate.Date = OverviewTime.Local(currentDay); OverviewEndDate.Date = OverviewTime.Local(currentDay);
         OverviewStartTime.Time = TimeSpan.Zero; OverviewEndTime.Time = new(23,59,0);

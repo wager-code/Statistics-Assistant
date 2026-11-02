@@ -23,7 +23,18 @@ public static class NumberAmountParser
 
     public static Recognition Parse(string raw)
     {
-        try { return ParseCore(raw); }
+        try {
+            var single=ParseCore(raw);if(single.IsRecognized||string.IsNullOrWhiteSpace(raw)||raw.Length>MaxInputLength)return single;
+            var segments=raw.Replace("\r\n","\n").Replace('\r','\n').Split(['\n','；',';'],StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
+            if(segments.Length<2)return single;
+            if(segments.Length>100)return Recognition.Unknown("单条消息最多100段，原文保留，请拆分或人工核对。");
+            var results=segments.Select(ParseCore).ToArray();int bad=Array.FindIndex(results,x=>!x.IsRecognized);
+            if(bad>=0)return Recognition.Unknown($"第{bad+1}段未完整识别；不累计其余片段，整条保留供人工判断。"+results[bad].Evidence);
+            if(results.Select(x=>x.SourceLabel).Distinct(StringComparer.Ordinal).Count()>1)return Recognition.Unknown("多段标签不一致，不能混成同一类金额；原文保留，请分别输入或人工核对。");
+            var items=results.SelectMany(x=>x.Items).ToArray();if(items.Length>MaxItems)return Recognition.Unknown("合计编号超过500项，原文保留，请拆分。");
+            var warnings=results.SelectMany(x=>x.Warnings).ToList();if(items.GroupBy(x=>(x.Kind,int.Parse(x.Number,CultureInfo.InvariantCulture))).Any(x=>x.Count()>1))warnings.Add("不同片段有重复号码或尾组，按原文保留每项，请重点复核。");
+            return new("多段号码与单项金额",RecognitionMethod.NumberAndAmount,string.Join("\n",results.Select((x,i)=>$"第{i+1}段：{x.Evidence}")),[],items,warnings.Distinct().ToArray(),results[0].SourceLabel,results.Select(x=>x.SourceUnit).Distinct().Count()==1?results[0].SourceUnit:null);
+        }
         catch (RegexMatchTimeoutException) { return Recognition.Unknown("格式匹配超时，原文保留到未归类，请拆分或人工复核。"); }
         catch (ArgumentException) { return Recognition.Unknown("文本包含无法规范化的字符，原文保留到未归类。"); }
     }
