@@ -20,7 +20,7 @@ public sealed partial class MainWindow
  {
   button.IsChecked=selected;button.Background=new SolidColorBrush(selected?Microsoft.UI.ColorHelper.FromArgb(255,225,243,236):Microsoft.UI.Colors.White);button.Foreground=new SolidColorBrush(selected?Microsoft.UI.ColorHelper.FromArgb(255,0,134,93):Microsoft.UI.ColorHelper.FromArgb(255,17,24,39));
  }
- private void ClassificationSegments(){Segment(MarketMacau,_overviewMarket=="澳门");Segment(MarketNewMacau,_overviewMarket=="新澳门");Segment(MarketPending,_overviewMarket=="待确认");Segment(PlaySpecial,_overviewPlay=="特码");Segment(PlayPlain,_overviewPlay=="平码");Segment(PlayFlat,_overviewPlay=="平特");Segment(PlayTail,_overviewPlay=="尾组");}
+ private void ClassificationSegments(){if(_allPlayButton!=null)Segment(_allPlayButton,_overviewPlay.Length==0);Segment(MarketMacau,_overviewMarket=="澳门");Segment(MarketNewMacau,_overviewMarket=="新澳门");Segment(MarketPending,_overviewMarket=="待确认");Segment(PlaySpecial,_overviewPlay=="特码");Segment(PlayPlain,_overviewPlay=="平码");Segment(PlayFlat,_overviewPlay=="平特");Segment(PlayTail,_overviewPlay=="尾组");}
  private async void MarketClick(object sender,RoutedEventArgs e){var button=(ToggleButton)sender;_overviewMarket=button.IsChecked==true?(string)button.Tag:"";ClassificationSegments();await RefreshOverviewAsync();}
  private async void PlayClick(object sender,RoutedEventArgs e){var button=(ToggleButton)sender;_overviewPlay=button.IsChecked==true?(string)button.Tag:"";ClassificationSegments();await RefreshOverviewAsync();}
  private async void ClearClassificationClick(object sender,RoutedEventArgs e){_overviewMarket=_overviewPlay="";ClassificationSegments();await RefreshOverviewAsync();}

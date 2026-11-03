@@ -16,7 +16,7 @@ public sealed class SelectedRowBrushConverter:IValueConverter
 }
 public sealed class MessageMarketLabelConverter:IValueConverter
 {
- public object Convert(object value,Type targetType,object parameter,string language)=>value is MessageRecord row&&(row.Current.Items.Length>0||row.ClassificationMarket!="待确认"||row.RecognitionText.Any(char.IsDigit))?row.ClassificationMarket:"—";
+ public object Convert(object value,Type targetType,object parameter,string language)=>value is MessageRecord row&&(row.Current.Items.Length>0||row.ClassificationMarket!="待确认"||row.RecognitionText.Any(char.IsDigit))?row.Current.RuleVersion==PastedBetParser.Version&&row.IsRecognized?row.ClassificationMarket+" · "+row.ClassificationPlay:row.ClassificationMarket:"—";
  public object ConvertBack(object value,Type targetType,object parameter,string language)=>DependencyProperty.UnsetValue;
 }
 public sealed class PendingTextVisibilityConverter:IValueConverter

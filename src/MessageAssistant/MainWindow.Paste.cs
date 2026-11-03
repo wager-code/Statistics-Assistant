@@ -13,7 +13,7 @@ public sealed partial class MainWindow
  {
   foreach(var item in Navigation.Items.OfType<ListBoxItem>())
   {string? route=item.Tag?.ToString();item.Visibility=route is "overview" or "messages" or "settings"?Visibility.Visible:Visibility.Collapsed;}
-  foreach(var button in new FrameworkElement[]{AlertSettingsTab,RuleSettingsTab,ReceiveSettingsTab,PlayPlain,PlayFlat,PlayTail})button.Visibility=Visibility.Collapsed;
+  foreach(var button in new FrameworkElement[]{AlertSettingsTab,RuleSettingsTab,ReceiveSettingsTab,PlayFlat,PlayTail})button.Visibility=Visibility.Collapsed;
   OverviewGroupBox.MaxLength=256;GroupSearchBox.MaxLength=256;
   InputMode.SelectedIndex=1;SavedPasteGroups.ItemsSource=Store.ManualGroups();
   Store.SaveAutoReceiveConfiguredGroups(false);SelectPage("overview");RenderCompactConnection();
@@ -53,7 +53,9 @@ public sealed partial class MainWindow
    var filter=new OverviewFilter(OverviewTime.Day(OverviewTime.LocalNow.Date),"今天",SessionScope);
    var group=Store.GetOverviewWorkspace(filter);
    PasteGroupSummary.Text=$"{draft.Group} · 今日已计入{group.Numbers.IncludedMessages}条 · {group.Numbers.CombinedAmount:0.##}元 · 待处理{group.Numbers.ExcludedMessages}条";
-   Show($"已保存到「{draft.Group}」：新增{results.Count(x=>!x.Duplicate)}条。原文及未识别内容均保存在本机。");
+   Notice.IsOpen=false;
+   PreviewEvidence.Text=$"当前会话：{draft.Group} · 本批已保存{results.Count}条。";
+   PreviewWarnings.Text=draft.Rows.Any(x=>!x.Result.IsRecognized)?"未识别内容已保存为待处理，不计入金额。":"本批已登记；未写玩法仍按特码，明确平码/正码分别归类。";
    OverviewGroupBox.Text=SessionScope;RefreshOverviewConversations();RefreshManualSessions();await RefreshOverviewAsync();
   }
   catch(Exception ex)when(ex is ArgumentException or InvalidOperationException){Show(ex.Message,true);}
@@ -90,8 +92,14 @@ public sealed partial class MainWindow
   InputText.Text="08各10";await Task.Delay(100);PreviewPasteInput();await Task.Delay(300);Root.UpdateLayout();
   if(_page!="overview"||_manualDashboard.Visibility!=Visibility.Visible||InputText.ActualHeight<80||NumberGrid.ActualHeight<=0)throw new Exception("Input and overview must share one page");
   if(!Navigation.Items.OfType<ListBoxItem>().Where(x=>x.Visibility==Visibility.Visible).Select(x=>x.Tag?.ToString()).SequenceEqual(new[]{"overview","messages","settings"}))throw new Exception("Separate paste navigation remains");
+  InputText.Text="平码49/30\n正码08各5";await Task.Delay(100);PreviewPasteInput();await CommitPasteInputAsync();
+  PlayPlain.IsChecked=true;PlayClick(PlayPlain,new());await Task.Delay(350);
+  if(_numberBoardSnapshot?.NumberAmount!=35||_numberBoardSnapshot.Filter.Play!="平码"||PlayPlain.Visibility!=Visibility.Visible)throw new Exception("Plain overview classification or filter failed");
+  await CaptureRootAsync(directory,"play-plain.png");
+  PlaySpecial.IsChecked=true;PlayClick(PlaySpecial,new());await Task.Delay(350);if(_numberBoardSnapshot?.NumberAmount!=65)throw new Exception("Special amount mixed with plain");await CaptureRootAsync(directory,"play-special.png");
+  _allPlayButton!.IsChecked=true;PlayClick(_allPlayButton,new());await Task.Delay(350);if(_numberBoardSnapshot?.NumberAmount!=100)throw new Exception("All-play total incorrect");
   await CaptureRootAsync(directory,"paste-entry.png");await CaptureRootAsync(directory,"paste-group-overview.png");
-  SelectPage("messages");RefreshMessages();await Task.Delay(250);await CaptureRootAsync(directory,"paste-records.png");
-  return new{Success=true,SyntheticOnly=true,NoWeChat=true,InputAndOverviewTogether=true,RightSessionList=true,CreateAndRenameDialogsApplied=true,PreviewReadOnly=true,DoubleClickIdempotent=true,SessionSwitchClearsDraft=true,RenamePreservesAmount=true,SessionIsolation=true,Saved=4,SessionAAmount=65};
+  SelectPage("messages");RefreshMessages();ReviewPlayBox.SelectedIndex=2;await Task.Delay(250);if(_shown.Count!=2||_shown.Any(x=>x.ClassificationPlay!="平码"))throw new Exception("Message play filter failed");await CaptureRootAsync(directory,"paste-records.png");
+  return new{Success=true,SyntheticOnly=true,NoWeChat=true,InputAndOverviewTogether=true,RightSessionList=true,CreateAndRenameDialogsApplied=true,PreviewReadOnly=true,DoubleClickIdempotent=true,SessionSwitchClearsDraft=true,RenamePreservesAmount=true,SessionIsolation=true,PlainSpecialFilters=true,MessagePlayFilter=true,Saved=6,SessionAAmount=100,PlainAmount=35,SpecialAmount=65};
  }
 }

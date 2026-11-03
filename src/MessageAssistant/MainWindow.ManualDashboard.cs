@@ -7,6 +7,7 @@ namespace MessageAssistant;
 public sealed partial class MainWindow
 {
  private Grid? _manualDashboard;
+ private Microsoft.UI.Xaml.Controls.Primitives.ToggleButton? _allPlayButton;
  private ManualSession? _manualSession;
  private bool _syncingSessions;
  private ListView _sessionList=new(){DisplayMemberPath="Name",SelectionMode=ListViewSelectionMode.Single,MaxHeight=210,HorizontalContentAlignment=HorizontalAlignment.Stretch};
@@ -43,7 +44,8 @@ public sealed partial class MainWindow
   var preview=new StackPanel{Spacing=8};preview.Children.Add(new TextBlock{Text="本次核对",FontSize=16,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});Detach(PreviewCategory);PreviewCategory.FontSize=18;preview.Children.Add(PreviewCategory);preview.Children.Add(Detach(PreviewEvidence));preview.Children.Add(Detach(PreviewWarnings));preview.Children.Add(Detach(BatchResultList));
   var previewScroll=new ScrollViewer{Content=preview,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};var previewCard=DashboardCard(previewScroll);Grid.SetRow(previewCard,1);sidebar.Children.Add(previewCard);Grid.SetColumn(sidebar,1);_manualDashboard.Children.Add(sidebar);parent.Children.Add(_manualDashboard);
   OverviewConversationBox.Visibility=Visibility.Collapsed;var filters=(Grid)OverviewConversationBox.Parent;filters.ColumnDefinitions[1].Width=new GridLength(1,GridUnitType.Star);filters.ColumnDefinitions[2].Width=new GridLength(0);filters.ColumnDefinitions[3].Width=new GridLength(128);AmountExportButton.Width=128;
-  foreach(var b in new[]{MarketMacau,MarketNewMacau,MarketPending}){b.MinWidth=64;b.Padding=new Thickness(8,3,8,3);}((FrameworkElement)PlaySpecial.Parent).Visibility=Visibility.Collapsed;
+  foreach(var b in new[]{MarketMacau,MarketNewMacau,MarketPending}){b.MinWidth=64;b.Padding=new Thickness(8,3,8,3);}var playTabs=(StackPanel)PlaySpecial.Parent;playTabs.Visibility=Visibility.Visible;
+  _allPlayButton=new(){Content="全部玩法",Tag="",Style=PlaySpecial.Style,MinHeight=28,MinWidth=86,Padding=new Thickness(12,3,12,3)};_allPlayButton.Click+=PlayClick;playTabs.Children.Insert(0,_allPlayButton);
   // Detailed records stay in their existing page; keep the numbers visible above the pinned input.
   if(OverviewRecentList.Parent is FrameworkElement recent&&recent.Parent is FrameworkElement card)card.Visibility=Visibility.Collapsed;
   _sessionList.SelectionChanged+=(_,_)=>{if(!_syncingSessions&&_sessionList.SelectedItem is ManualSession s)SelectManualSession(s);};

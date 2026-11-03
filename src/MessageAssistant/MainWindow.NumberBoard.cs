@@ -34,7 +34,7 @@ public sealed partial class MainWindow
             + (snapshot.Keys.Count > 100 ? "列表显示最近100条，累计包含范围内全部消息。" : "点击原文查看识别字段与人工复核。");
         BoardClearButton.IsEnabled = snapshot.Keys.Count > 0 && !_boardDeleting;
         BoardCopyButton.IsEnabled = !_overviewLoading;AmountExportButton.IsEnabled=!_overviewLoading&&!_exportingAmounts;
-        DrawNumberCells(NumberGrid, snapshot.Numbers, false);
+        DrawNumberCells(NumberGrid, snapshot.Numbers, false,_manualEntry?35:41);
         BoardTailPanel.Visibility = snapshot.TailAmount > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (snapshot.TailAmount > 0)
         {
@@ -43,11 +43,11 @@ public sealed partial class MainWindow
         }
         UpdateBoardInputState();
     }
-    private static void DrawNumberCells(Grid grid, IReadOnlyList<NumberTotal> items, bool tails)
+    private static void DrawNumberCells(Grid grid, IReadOnlyList<NumberTotal> items, bool tails,double rowHeight=41)
     {
         grid.Children.Clear(); grid.ColumnDefinitions.Clear(); grid.RowDefinitions.Clear();
         for (int column = 0; column < 7; column++) grid.ColumnDefinitions.Add(new());
-        for (int row = 0; row < (int)Math.Ceiling(items.Count / 7d); row++) grid.RowDefinitions.Add(new() { Height = new GridLength(41) });
+        for (int row = 0; row < (int)Math.Ceiling(items.Count / 7d); row++) grid.RowDefinitions.Add(new() { Height = new GridLength(rowHeight) });
         for (int i = 0; i < items.Count; i++)
         {
             var item = items[i]; bool positive = item.Amount > 0;

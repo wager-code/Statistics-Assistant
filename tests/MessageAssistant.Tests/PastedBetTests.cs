@@ -14,7 +14,7 @@ static class PastedBetTests
   test("Reset paste rules: segments append and validate declared total",()=>{
    var r=PastedBetParser.Parse("8.16各120米，28.40个60米.4.14.24.34.44各5米，44=30米",cfg);C(r.IsRecognized&&r.Items.Sum(x=>x.Amount)==415,r.Evidence);C(r.Items.Where(x=>x.Number=="44").Sum(x=>x.Amount)==35);
    C(PastedBetParser.Parse("08、16各15，共30",cfg).Items.Sum(x=>x.Amount)==30);
-   foreach(string raw in new[]{"08、16各15，共40","08、16共30","081629各15","08。50各15","08a16各15","08/16/29/15","08、16各15，取消16","08各10.5","08各一百八","08各10，未知内容","平码08各10","平特01各10"})C(!PastedBetParser.Parse(raw,cfg).IsRecognized,raw);
+   foreach(string raw in new[]{"08、16各15，共40","08、16共30","081629各15","08。50各15","08a16各15","08/16/29/15","08、16各15，取消16","08各10.5","08各一百八","08各10，未知内容","平码特码08各10","平特01各10"})C(!PastedBetParser.Parse(raw,cfg).IsRecognized,raw);
   });
   test("Reset paste rules: zodiac allocation and distinct market",()=>{
    var r=PastedBetParser.Parse("新澳特兔80",cfg);C(r.IsRecognized&&r.SourceLabel=="新澳门|特码"&&r.Items.Length==4&&r.Items.All(x=>x.Amount==20),r.Evidence);
@@ -57,6 +57,21 @@ static class PastedBetTests
    a=store.SaveManualSession(a.Id,"新会话名",a.Name);service.CommitPaste(service.PreviewPaste("16各20","",true,a.Id));C(store.GetOverviewWorkspace(new(null,"legacy session",a.Scope)).Numbers.CombinedAmount==30);
    C(store.GetOverviewWorkspace(new(null,"legacy session",a.Scope)).Statistics.Stats.Total==2);
    C(store.ManualSessions().Length==2,"Renamed sessions must not rediscover old names");
+  });
+  test("Explicit plain play and default special stay separate by session market and Excel",()=>{
+   var (store,service)=fresh();var session=store.SaveManualSession(null,"玩法分开");
+   foreach(string raw in new[]{"49/20","平码49/30","正码08各5","新澳平码49/7","特码49/3","特49/2"})service.CommitPaste(service.PreviewPaste(raw,"",true,session.Id));
+   foreach(string bad in new[]{"平码特码08各10","特码平码08各10","平码特兔80","平特08各10","49/20，平码49/30"})C(!PastedBetParser.Parse(bad,cfg).IsRecognized,bad);
+   C(PastedBetParser.Parse("新澳门正码08各10",cfg).SourceLabel=="新澳门|平码");
+   byte[] before=System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(store.DatabasePath));
+   var filter=new OverviewFilter(null,"分类",session.Scope,Market:"澳门",Play:"平码");var board=store.GetOverviewWorkspace(filter).Numbers;C(board.CombinedAmount==35&&board.Numbers[48].Amount==30&&board.Numbers[7].Amount==5);
+   C(store.GetOverviewWorkspace(filter with{Play="特码"}).Numbers.CombinedAmount==25);
+   C(store.GetOverviewWorkspace(filter with{Market="新澳门"}).Numbers.CombinedAmount==7);
+   C(store.GetOverviewWorkspace(filter with{Market="",Play=""}).Numbers.CombinedAmount==67);
+   var audit=store.GetAuditSnapshot(filter);C(audit.Records.Count==2&&audit.Records.All(x=>x.ClassificationPlay=="平码"));
+   using var zip=new System.IO.Compression.ZipArchive(new MemoryStream(AmountReportExport.Workbook(audit)));System.Xml.Linq.XNamespace n="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+   var details=System.Xml.Linq.XDocument.Load(zip.GetEntry("xl/worksheets/sheet5.xml")!.Open());C(details.Descendants(n+"t").Any(x=>x.Value=="平码")&&!details.Descendants(n+"t").Any(x=>x.Value=="特码"));
+   C(before.SequenceEqual(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(store.DatabasePath))),"Filtering/export changed history");
   });
  }
 }

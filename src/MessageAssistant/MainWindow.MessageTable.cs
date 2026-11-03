@@ -28,6 +28,7 @@ public sealed partial class MainWindow
  }
  private void MessageFilterTick(object? sender,object e){messageFilterTimer.Stop();messagePage=0;Run(()=>RefreshMessages());}
  private void ReviewClassificationChanged(object sender,SelectionChangedEventArgs e){if(!_initialized||syncingMessageControls)return;_reviewMarket=(ReviewMarketBox.SelectedItem as ComboBoxItem)?.Tag?.ToString()??"";messagePage=0;Run(()=>RefreshMessages());}
+ private void ReviewPlayChanged(object sender,SelectionChangedEventArgs e){if(!_initialized||syncingMessageControls)return;_reviewPlay=(ReviewPlayBox.SelectedItem as ComboBoxItem)?.Tag?.ToString()??"";messagePage=0;Run(()=>RefreshMessages());}
  private void ReviewConversationChanged(object sender,SelectionChangedEventArgs e){if(!_initialized||syncingMessageControls||ReviewConversationBox.SelectedItem is not ConversationChoice item)return;GroupSearchBox.Text=item.Id;messagePage=0;Run(()=>RefreshMessages());}
  private OverviewFilter MessageFilter()=>new(_reviewWindow,_reviewScopeName??"全部时间",GroupSearchBox.Text.Trim(),_reviewIncludeSynthetic,SearchBox.Text.Trim(),_reviewMarket,_reviewPlay);
  private void SyncMessageControls(IReadOnlyList<MessageRecord> rows)
@@ -35,6 +36,7 @@ public sealed partial class MainWindow
   syncingMessageControls=true;
   try{
    ReviewMarketBox.SelectedItem=ReviewMarketBox.Items.OfType<ComboBoxItem>().First(x=>(x.Tag?.ToString()??"")==_reviewMarket);
+   ReviewPlayBox.SelectedItem=ReviewPlayBox.Items.OfType<ComboBoxItem>().FirstOrDefault(x=>(x.Tag?.ToString()??"")==_reviewPlay)??ReviewPlayBox.Items[0];
    var choices=new[]{new ConversationChoice("全部会话","")}.Concat(_manualEntry?Store.ManualSessions().Select(x=>new ConversationChoice(x.Name,x.Scope)):Store.MonitorTargets().Select(x=>new ConversationChoice(x.Heading,x.TargetId))).ToList();
    if(GroupSearchBox.Text.Length>0&&choices.All(x=>x.Id!=GroupSearchBox.Text))choices.Add(new(GroupSearchBox.Text,GroupSearchBox.Text));
    ReviewConversationBox.ItemsSource=choices;ReviewConversationBox.SelectedItem=choices.FirstOrDefault(x=>x.Id==GroupSearchBox.Text)??choices[0];

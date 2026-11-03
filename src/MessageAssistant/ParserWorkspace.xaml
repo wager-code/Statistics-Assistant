@@ -131,7 +131,7 @@
        <TextBlock Text="识别边界" FontSize="18" FontWeight="SemiBold" />
        <TextBlock Text="号码范围：01–49" />
        <TextBlock Text="未写彩种：默认澳门" />
-       <TextBlock Text="手动粘贴新规则：未写玩法默认特码" />
+       <TextBlock Text="玩法：默认特码；明确平码/正码归平码" />
        <TextBlock Text="不按群或上一条消息推断彩种。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />
        <TextBlock Text="粘贴新规则按完整金额段解析；重复号码按次数累计。连肖金额、含糊口语金额和撤单保留待处理。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />
       </StackPanel>

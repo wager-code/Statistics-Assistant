@@ -25,11 +25,13 @@ public static class PastedBetParser
   try
   {
    string text=raw.Normalize(NormalizationForm.FormKC).Replace("\r\n","\n").Replace('\r','\n').Trim();
-   string market="澳门";
+   string market="澳门",play="特码";
    foreach(var alias in config.NewMacauAliases.Select(x=>(x,"新澳门")).Concat(config.MacauAliases.Select(x=>(x,"澳门"))).OrderByDescending(x=>x.x.Length))
     if(text.StartsWith(alias.x,StringComparison.Ordinal)){market=alias.Item2;text=text[alias.x.Length..].TrimStart(' ',':',',','，','：');break;}
+   // Explicit plain play overrides the special-play default for this entry only.
+   if(text.StartsWith("平码",StringComparison.Ordinal)||text.StartsWith("正码",StringComparison.Ordinal)){play="平码";text=text[2..].TrimStart(' ',':',',','，','：');}
    // Preserve 特生肖 for the total-allocation grammar.
-   if(text.StartsWith("特码",StringComparison.Ordinal)){text=text[2..].TrimStart(' ',':',',','，','：');}
+   else if(text.StartsWith("特码",StringComparison.Ordinal)){text=text[2..].TrimStart(' ',':',',','，','：');}
    else if(text.StartsWith('特')&&text.Length>1&&!ZodiacNumberExpansion.IsAnimal(text[1])){text=text[1..].TrimStart();}
    if(Regex.IsMatch(text,@"[三四五]连(?:肖)?",RegexOptions.CultureInvariant,TimeSpan.FromMilliseconds(100)))
     return Recognition.Unknown("已发现连肖字样，但组合金额语法尚未确认；原文保留，不混入特码金额。") with{SourceLabel=market+"|连肖待确认",RuleVersion=Version};
@@ -48,6 +50,7 @@ public static class PastedBetParser
      {
       if(form==2&&candidates.Count>0)continue;
       var m=Forms[form].Match(rest);if(!m.Success)continue;
+      if(form==4&&play!="特码")return Recognition.Unknown("平码与特生肖写法冲突，请分别核对，不累计。");
       if(form==2&&m.Length<rest.Length&&rest[m.Length..].TrimStart() is var after && after.Length>0 && (after[0] is '/' or '='))continue;
       if(m.Groups["unit"].Value=="米"&&!config.Mi)continue;
       if(form==0&&!config.Each||form==2&&rest.Contains('/')&&!config.Slash||form==2&&rest.Contains('买')&&!config.Buy)continue;
@@ -79,7 +82,7 @@ public static class PastedBetParser
    if(items.Count==0)return Recognition.Unknown("没有完整号码金额明细。");
    decimal sum=items.Sum(x=>x.Amount);
    if(declared.HasValue&&declared!=sum)return Recognition.Unknown($"合计不符：明细{sum:0.##}元，备注{declared:0.##}元；未累计。");
-   return new("特码号码金额",RecognitionMethod.NumberAndAmount,$"{segments}段，{items.Count}个号码项，合计{sum:0.##}元。"+string.Join("；",evidence.Distinct())+(declared.HasValue?"；合计备注一致，未重复加钱。":""),[],items.ToArray(),[],market+"|特码")
+   return new(play+"号码金额",RecognitionMethod.NumberAndAmount,$"{segments}段，{items.Count}个号码项，合计{sum:0.##}元。"+string.Join("；",evidence.Distinct())+(declared.HasValue?"；合计备注一致，未重复加钱。":""),[],items.ToArray(),[],market+"|"+play)
     {RuleVersion=Version,ZodiacTableVersion=text.Any(ZodiacNumberExpansion.IsAnimal)?config.ZodiacTableVersion:null};
   }
   catch(RegexMatchTimeoutException){return Recognition.Unknown("解析超时，请拆分内容后核对。");}

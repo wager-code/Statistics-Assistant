@@ -38,6 +38,9 @@ public sealed partial class MainWindow
         bool wrapFilters=Root.ActualWidth<1140;
         MessageToolbar.RowSpacing=wrapFilters?10:0;
         string[] widths=wrapFilters?["*","*","*","128","0","0"]:["1.7*","*","1.25*","1.15*","0","128"];
+        if(_manualEntry&&!wrapFilters)widths=["1.6*","0.9*","1.25*","1.1*","0.9*","128"];
+        ReviewPlayBox.Visibility=_manualEntry?Visibility.Visible:Visibility.Collapsed;
+        Grid.SetRow(ReviewPlayBox,wrapFilters?1:0);Grid.SetColumn(ReviewPlayBox,wrapFilters?3:4);
         for(int i=0;i<widths.Length;i++)MessageToolbar.ColumnDefinitions[i].Width=widths[i].EndsWith('*')?new GridLength(widths[i]=="*"?1:double.Parse(widths[i][..^1],System.Globalization.CultureInfo.InvariantCulture),GridUnitType.Star):new GridLength(double.Parse(widths[i],System.Globalization.CultureInfo.InvariantCulture));
         Grid.SetColumnSpan(MessageSearchContainer,wrapFilters?3:1);
         Grid.SetColumn(MessageExportButton,wrapFilters?3:5);

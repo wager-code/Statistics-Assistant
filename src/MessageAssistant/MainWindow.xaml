@@ -174,7 +174,7 @@
       <TextBlock Text="会话" FontSize="{StaticResource UiBodyFontSize}" VerticalAlignment="Center" FontWeight="SemiBold" />
      </Border>
      <Border Grid.Column="2" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,10">
-      <TextBlock Text="彩种" FontSize="{StaticResource UiBodyFontSize}" VerticalAlignment="Center" FontWeight="SemiBold" />
+      <TextBlock Text="彩种/玩法" FontSize="{StaticResource UiBodyFontSize}" VerticalAlignment="Center" FontWeight="SemiBold" />
      </Border>
      <Border Grid.Column="3" BorderBrush="#E0E5EA" BorderThickness="0,0,1,0" Padding="12,10">
       <TextBlock Text="消息内容" FontSize="{StaticResource UiBodyFontSize}" VerticalAlignment="Center" FontWeight="SemiBold" />
@@ -926,6 +926,9 @@
           <ComboBoxItem Content="澳门" Tag="澳门" />
           <ComboBoxItem Content="新澳门" Tag="新澳门" />
           <ComboBoxItem Content="待确认" Tag="待确认" />
+         </ComboBox>
+         <ComboBox x:Name="ReviewPlayBox" Grid.Column="4" Visibility="Collapsed" SelectedIndex="0" SelectionChanged="ReviewPlayChanged" HorizontalAlignment="Stretch" FontSize="14" MinHeight="36" Padding="10,6,8,6">
+          <ComboBoxItem Content="全部玩法" Tag="" /><ComboBoxItem Content="特码" Tag="特码" /><ComboBoxItem Content="平码" Tag="平码" />
          </ComboBox>
          <ComboBox x:Name="ReviewConversationBox" Grid.Column="2" PlaceholderText="全部会话" SelectionChanged="ReviewConversationChanged" HorizontalAlignment="Stretch" FontSize="{StaticResource UiBodyFontSize}" MinHeight="36" Padding="12,6,10,6" />
          <Button x:Name="ReviewDateButton" Grid.Column="3" Tag="messages" Click="DateRangeClick" MinWidth="0" FontSize="{StaticResource UiBodyFontSize}" MinHeight="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,6,10,6">
