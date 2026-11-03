@@ -36,6 +36,7 @@ public sealed record MessageRecord(string Id, string Fingerprint, string GroupNa
     MessageOrigin Origin, DateTimeOffset CreatedAt, Recognition Automatic, Recognition Current,
     ReviewStatus ReviewStatus = ReviewStatus.Unreviewed, string? ReviewNote = null, DateTimeOffset? ReviewedAt = null, int Revision = 0)
 {
+    public string? ManualSessionId {get;init;}
     public NativeMessageIdentity? NativeIdentity {get;init;}
     public bool? ImportHadTimestamp {get;init;}
     public bool ExcludedFromReports { get; init; }

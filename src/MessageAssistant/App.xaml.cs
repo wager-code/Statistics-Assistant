@@ -10,7 +10,7 @@ public partial class App : Application
     private MainWindow? _window;
     private FileStream? _workspaceLease;
     public App() => InitializeComponent();
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var arguments = Environment.GetCommandLineArgs();
         int pasteIndex=Array.IndexOf(arguments,"--paste-workflow-smoke-dir");
@@ -47,6 +47,7 @@ public partial class App : Application
             _window = new MainWindow(data,enableLiveReceiver:false,accountGuard:manual?()=>true:null,manualEntry:manual);
             _window.Activate();
             AttachWindowLifetime(_window);
+            if(manual)await _window.InitializeManualDashboardAsync();
             // Normal startup is local manual entry. No WeChat process/account probing.
             int directoryIndex=Array.IndexOf(arguments,"--group-directory-cache");
             if(directoryIndex>=0&&directoryIndex+1<arguments.Length)_window.ShowMonitorDirectory(Path.GetFullPath(arguments[directoryIndex+1]));
@@ -83,7 +84,7 @@ public partial class App : Application
             if (smoke is not null)
             {
                 Directory.CreateDirectory(data);
-                File.WriteAllText(Path.Combine(data, "ui-workflow-smoke.json"), JsonSerializer.Serialize(new { Success = false, Error = ex.Message }, AssistantJson.Options));
+                File.WriteAllText(Path.Combine(data, "ui-workflow-smoke.json"), JsonSerializer.Serialize(new { Success = false, Error = ex.Message, Stack = pasteSmoke?ex.StackTrace:null, SyntheticOnly=true }, AssistantJson.Options));
             }
             else
             {

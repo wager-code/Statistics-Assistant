@@ -83,6 +83,7 @@ public sealed partial class MainWindow : Window
     }
     private void SelectPage(string page)
     {
+        if(_manualEntry&&page=="input")page="overview";
         page=page=="settings"?"parser":page;
         string root=WorkspaceRoot(page);
         var item=Navigation.Items.OfType<ListBoxItem>().Single(i=>i.Tag?.ToString()==root);
@@ -92,6 +93,7 @@ public sealed partial class MainWindow : Window
     private void WorkspaceRouteClick(object sender,RoutedEventArgs e){if(sender is FrameworkElement element && element.Tag is string route)SelectPage(route);}
     private void ShowPage(string page)
     {
+        if(_manualEntry&&page=="input")page="overview";
         if (_page != page) Notice.IsOpen = false;
         _page = page=="settings"?"parser":page;
         MessageWorkspace.Visibility=IsMessagePage||_page=="audit"?Visibility.Visible:Visibility.Collapsed;
@@ -101,6 +103,7 @@ public sealed partial class MainWindow : Window
         AllMessagesTab.IsChecked=_page=="messages";RecognizedMessagesTab.IsChecked=_page=="recognized";UnknownMessagesTab.IsChecked=_page=="unknown";AuditMessagesTab.IsChecked=_page=="audit";
         AlertSettingsTab.IsChecked=_page=="alerts";DataSettingsTab.IsChecked=_page=="data";RuleSettingsTab.IsChecked=_page=="rules";ReceiveSettingsTab.IsChecked=_page=="receive";
         OverviewPage.Visibility = _page == "overview" ? Visibility.Visible : Visibility.Collapsed;
+        if(_manualDashboard!=null)_manualDashboard.Visibility=_page=="overview"?Visibility.Visible:Visibility.Collapsed;
         GlobalStatsStrip.Visibility = Visibility.Collapsed;
         MessageCounts.Visibility=Visibility.Collapsed;CaptureCounts.Visibility=IsMessagePage?Visibility.Collapsed:Visibility.Visible;
         PageSubtitle.Visibility=_page=="monitors"?Visibility.Visible:Visibility.Collapsed;
@@ -139,7 +142,7 @@ public sealed partial class MainWindow : Window
             "data" => "本机保存、手动导出、备份与清空。",
             _ => "输入原文，看看能否识别；确认后再保存。"
         };
-        if(_manualEntry&&_page=="input")PageTitle.Text="逐群粘贴核对";
+        if(_manualEntry&&_page=="overview")PageTitle.Text="登记与统计";
         if (_page == "overview") _ = RefreshOverviewAsync();
         else Run(() => { UpdateCounts(); if (IsMessagePage) RefreshMessages(); if (_page == "rules") RefreshRules(); });
     }
@@ -147,7 +150,7 @@ public sealed partial class MainWindow : Window
     private void NavigateTo(MessageRecord message)
     {
         SearchBox.Text = "";
-        if (!ConversationFilter.Matches(message.GroupName,message.NativeIdentity?.RoomId,GroupSearchBox.Text)) GroupSearchBox.Text = "";
+        if (!ConversationFilter.Matches(message.GroupName,message.NativeIdentity?.RoomId,GroupSearchBox.Text,message.ManualSessionId)) GroupSearchBox.Text = "";
         if ((_reviewWindow is not null && !_reviewWindow.Contains(message.CreatedAt)) || (!_reviewIncludeSynthetic && message.Origin == MessageOrigin.Synthetic)) ResetReviewScope();
         if (message.ReviewStatus != ReviewStatus.Unreviewed) _reviewPendingOnly = false;
         _selectedId = message.Id;

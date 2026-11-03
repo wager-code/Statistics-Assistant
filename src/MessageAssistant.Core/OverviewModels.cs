@@ -1,7 +1,7 @@
 namespace MessageAssistant.Core;
 
-public sealed record OverviewFilter(TimeWindow? Window, string Label, string Group = "", bool IncludeSynthetic = false, string Query = "", string Market = "", string Play = "");
-public sealed record OverviewFact(DateTimeOffset At, string Group, string? Category, ReviewStatus Review, MessageOrigin Origin){public string? GroupId {get;init;}}
+public sealed record OverviewFilter(TimeWindow? Window, string Label, string Group = "", bool IncludeSynthetic = false, string Query = "", string Market = "", string Play = ""){[System.Text.Json.Serialization.JsonIgnore]public string? SessionName{get;init;}}
+public sealed record OverviewFact(DateTimeOffset At, string Group, string? Category, ReviewStatus Review, MessageOrigin Origin){public string? GroupId {get;init;}public string? ManualSessionId {get;init;}}
 public sealed record CountBreakdown(string Label, long Count)
 {
     public string? GroupId {get;init;}
@@ -30,13 +30,13 @@ public sealed class OverviewAccumulator(OverviewFilter filter)
     {
         if (filter.Window is not null && !filter.Window.Contains(fact.At)) return;
         if (!filter.IncludeSynthetic && fact.Origin == MessageOrigin.Synthetic) return;
-        if (!ConversationFilter.Matches(fact.Group,fact.GroupId,filter.Group)) return;
+        if (!ConversationFilter.Matches(fact.Group,fact.GroupId,filter.Group,fact.ManualSessionId)) return;
         _total++;
         if (fact.Category is not null) { _recognized++; if (fact.Review == ReviewStatus.Unreviewed) _pending++; }
         if (fact.Review != ReviewStatus.Unreviewed) _reviewed++;
         Increment(_days, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(fact.At, OverviewTime.Zone).Date));
         Increment(_categories, fact.Category ?? "未归类");
-        string key=fact.GroupId is null?"label\0"+fact.Group:"native\0"+fact.GroupId;Increment(_groups,key);
+        string key=filter.Group.StartsWith("session:",StringComparison.Ordinal)?"session\0"+filter.Group.Substring(8,32):fact.ManualSessionId!=null?"session\0"+fact.ManualSessionId:fact.GroupId is null?"label\0"+fact.Group:"native\0"+fact.GroupId;Increment(_groups,key);
         if(!_groupDetails.TryGetValue(key,out var prior)||fact.At>prior.At||fact.At==prior.At&&string.CompareOrdinal(fact.Group,prior.Group)>0)_groupDetails[key]=fact;
         Increment(_sources, fact.Origin switch { MessageOrigin.ManualInput => "手动输入", MessageOrigin.Synthetic => "演示数据", MessageOrigin.ImportedText => "手动导入", MessageOrigin.WeChatGroup => "微信监控",MessageOrigin.WeChatPrivate=>"微信私聊", _ => "Windows通知" });
         Increment(_reviews, fact.Review switch { ReviewStatus.Confirmed => "人工确认", ReviewStatus.Corrected => "人工纠正", ReviewStatus.Returned => "人工退回", _ => "未复核" });

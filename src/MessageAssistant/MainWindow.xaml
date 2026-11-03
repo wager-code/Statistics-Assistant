@@ -793,7 +793,7 @@
         <RowDefinition Height="Auto" />
        </Grid.RowDefinitions>
        <Border x:Name="InputCard" Style="{StaticResource Card}" VerticalAlignment="Top">
-        <StackPanel Spacing="17">
+        <StackPanel x:Name="InputContentStack" Spacing="17">
          <Grid>
           <Grid.ColumnDefinitions>
            <ColumnDefinition />
@@ -806,7 +806,7 @@
           </StackPanel>
           <HyperlinkButton Grid.Column="1" Content="填入示例" Click="DemoClick" Foreground="#178462" Padding="8,0" VerticalAlignment="Top" />
          </Grid>
-         <Grid ColumnSpacing="12">
+         <Grid x:Name="InputContextGrid" ColumnSpacing="12">
           <Grid.ColumnDefinitions>
            <ColumnDefinition />
            <ColumnDefinition />
@@ -818,7 +818,7 @@
           </ComboBox>
          </Grid>
          <ComboBox x:Name="SavedPasteGroups" Header="选择已录入群" PlaceholderText="也可在上方填写新群" SelectionChanged="SavedPasteGroupChanged" HorizontalAlignment="Stretch" />
-         <TextBox x:Name="InputText" PlaceholderText="粘贴当前群的下注内容；先识别预览，再确认入账…" AcceptsReturn="True" TextWrapping="Wrap" Height="245" MaxLength="32768" TextChanged="InputTextChanged" Background="#FAFCFA" FontSize="14" Padding="14" />
+         <TextBox x:Name="InputText" PlaceholderText="粘贴当前会话的下注内容；先识别预览，再确认入账…" AcceptsReturn="True" TextWrapping="Wrap" Height="245" MaxLength="32768" TextChanged="InputTextChanged" Background="#FAFCFA" FontSize="14" Padding="14" />
          <Grid>
           <Grid.ColumnDefinitions>
            <ColumnDefinition />
@@ -841,7 +841,7 @@
         </StackPanel>
        </Border>
        <Border x:Name="PreviewCard" Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top">
-        <StackPanel Spacing="15">
+        <StackPanel x:Name="PreviewContentStack" Spacing="15">
          <Grid>
           <Grid.ColumnDefinitions>
            <ColumnDefinition />

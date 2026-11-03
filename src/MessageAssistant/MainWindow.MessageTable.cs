@@ -35,7 +35,7 @@ public sealed partial class MainWindow
   syncingMessageControls=true;
   try{
    ReviewMarketBox.SelectedItem=ReviewMarketBox.Items.OfType<ComboBoxItem>().First(x=>(x.Tag?.ToString()??"")==_reviewMarket);
-   var choices=new[]{new ConversationChoice("全部会话","")}.Concat(Store.MonitorTargets().Select(x=>new ConversationChoice(x.Heading,x.TargetId))).ToList();
+   var choices=new[]{new ConversationChoice("全部会话","")}.Concat(_manualEntry?Store.ManualSessions().Select(x=>new ConversationChoice(x.Name,x.Scope)):Store.MonitorTargets().Select(x=>new ConversationChoice(x.Heading,x.TargetId))).ToList();
    if(GroupSearchBox.Text.Length>0&&choices.All(x=>x.Id!=GroupSearchBox.Text))choices.Add(new(GroupSearchBox.Text,GroupSearchBox.Text));
    ReviewConversationBox.ItemsSource=choices;ReviewConversationBox.SelectedItem=choices.FirstOrDefault(x=>x.Id==GroupSearchBox.Text)??choices[0];
    ReviewDateLabel.Text=_reviewScopeName??"全部时间";AllMessagesTab.Content=$"全部  {rows.Count}";RecognizedMessagesTab.Content=$"已识别  {rows.Count(x=>x.IsRecognized)}";UnknownMessagesTab.Content=$"待处理  {rows.Count(x=>!x.IsRecognized)}";

@@ -1,3 +1,13 @@
+# 当前交接：同页会话工作台（2026-11-03）
+
+正常界面只保留统计总览、消息记录、设置。MainWindow.ManualDashboard在Root加载后将现有输入控件和预览控件移入总览工作台，底部固定粘贴区、右侧会话列表及本次核对。不重复实现识别/入账。
+
+ManualSession元数据保存在Settings，空会话和选择可恢复。新记录保存ManualSessionId，名称只作原登记名快照；重命名只改元数据，不重写历史。旧无ID记录通过LegacyGroup原名归入会话，之后新增记录通过ID归入；Session作用域的SQL和Core过滤一致，重命名、金额、审计和导出不串会话。
+
+恢复备份后刷新会话列表和选择。新建/重命名对名称和期待旧名称校验；旧草稿在会话变化后失效。旧解析/微信诊断仍为独立兼容范围，不被此UI变化启用。
+
+此前交接保留如下：
+
 # 2026-11-03 当前交接：按群手动粘贴
 
 用户撤销日常微信识别需求，正常入口纯手动，不运行StartAccountRouting或DesktopAlerts初始化。新增PastedBetParser保留旧解析器历史兼容；MessageService.Paste拥有预览、规则核对、幂等批次提交，MainWindow.Paste负责逐群UI。

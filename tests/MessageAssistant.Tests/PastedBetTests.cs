@@ -35,5 +35,28 @@ static class PastedBetTests
    var xlsx=AmountReportExport.Workbook(audit);using var zip=new System.IO.Compression.ZipArchive(new MemoryStream(xlsx));C(zip.Entries.Any(x=>x.FullName=="xl/workbook.xml"));
    var reopened=new MessageStore(store.DatabasePath);C(reopened.GetOverviewWorkspace(new(null,"A",ConversationFilter.ExactName("A"))).Numbers.CombinedAmount==65);
   });
+  test("Manual sessions persist empty names and rename without rewriting records",()=>{
+   var (store,service)=fresh();var a=store.SaveManualSession(null,"自定义A");var b=store.SaveManualSession(null,"自定义A2");
+   C(new MessageStore(store.DatabasePath).ManualSessions().Length==2,"Empty sessions must persist");
+   service.CommitPaste(service.PreviewPaste("08各10","ignored",true,a.Id));service.CommitPaste(service.PreviewPaste("08各100","ignored",true,b.Id));
+   var old=store.Query(group:a.Scope).Single();var before=System.Text.Json.JsonSerializer.Serialize(old);var pending=service.PreviewPaste("16各20","ignored",true,a.Id);
+   var renamed=store.SaveManualSession(a.Id,"客户乙",a.Name);C(renamed.Id==a.Id);C(System.Text.Json.JsonSerializer.Serialize(store.Find(old.Id))==before,"Rename rewrote the record");
+   bool rejected=false;try{service.CommitPaste(pending);}catch(InvalidOperationException){rejected=true;}C(rejected,"Stale renamed preview must fail");
+   service.CommitPaste(service.PreviewPaste("16各20","",true,renamed.Id));store.SaveActiveManualSession(renamed.Id);
+   var snapshot=store.GetOverviewWorkspace(new(null,"session",renamed.Scope));C(snapshot.Numbers.CombinedAmount==30&&snapshot.Statistics.Stats.Total==2&&snapshot.Statistics.Stats.Groups==1,"Session totals mixed");
+   C(store.GetOverview(new(null,"session",renamed.Scope)).Stats.Total==2);
+   C(service.PreviouslyPasted(service.PreviewPaste("08各10","",true,renamed.Id)),"Duplicate prompt lost after rename");
+   C(store.GetAuditSnapshot(new(null,"session",renamed.Scope)).Records.Count==2);
+   string backup=Path.Combine(Path.GetDirectoryName(store.DatabasePath)!,"session-backup.db");store.SaveAutoReceiveConfiguredGroups(false);store.Backup(backup);store.SaveManualSession(null,"之后新建");store.RestoreBackup(backup);
+   C(store.ManualSessions().Length==2&&store.ActiveManualSession()==renamed.Id);C(store.GetOverviewWorkspace(new(null,"session",renamed.Scope)).Numbers.CombinedAmount==30);
+  });
+  test("Legacy manual groups become separate sessions without record mutation",()=>{
+   var (store,service)=fresh();service.CommitPaste(service.PreviewPaste("08各10","旧群",true));service.CommitPaste(service.PreviewPaste("08各100","旧群2",true));
+   var before=store.Query(limit:-1).Select(x=>System.Text.Json.JsonSerializer.Serialize(x)).ToArray();var sessions=store.ManualSessions();C(sessions.Length==2);var a=sessions.Single(x=>x.LegacyGroup=="旧群");
+   C(store.Query(limit:-1).Select(x=>System.Text.Json.JsonSerializer.Serialize(x)).SequenceEqual(before));
+   a=store.SaveManualSession(a.Id,"新会话名",a.Name);service.CommitPaste(service.PreviewPaste("16各20","",true,a.Id));C(store.GetOverviewWorkspace(new(null,"legacy session",a.Scope)).Numbers.CombinedAmount==30);
+   C(store.GetOverviewWorkspace(new(null,"legacy session",a.Scope)).Statistics.Stats.Total==2);
+   C(store.ManualSessions().Length==2,"Renamed sessions must not rediscover old names");
+  });
  }
 }

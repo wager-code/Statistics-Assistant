@@ -29,7 +29,7 @@ public sealed class NumberBoardAccumulator(OverviewFilter filter)
     {
         if (filter.Window is not null && !filter.Window.Contains(message.CreatedAt)) return;
         if (!filter.IncludeSynthetic && message.Origin == MessageOrigin.Synthetic) return;
-        if (!ConversationFilter.Matches(message.GroupName,message.NativeIdentity?.RoomId,filter.Group)) return;
+        if (!ConversationFilter.Matches(message.GroupName,message.NativeIdentity?.RoomId,filter.Group,message.ManualSessionId)) return;
         if (filter.Query.Length > 0 && !message.RawText.Contains(filter.Query, StringComparison.OrdinalIgnoreCase)
             && !(message.Current.Category?.Contains(filter.Query, StringComparison.OrdinalIgnoreCase) ?? false)) return;
         if (!MessageClassification.Matches(message,filter)) return;

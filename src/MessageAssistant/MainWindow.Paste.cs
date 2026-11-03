@@ -12,29 +12,28 @@ public sealed partial class MainWindow
  private void ConfigureManualEntry()
  {
   foreach(var item in Navigation.Items.OfType<ListBoxItem>())
-  {string? route=item.Tag?.ToString();item.Visibility=route is "input" or "overview" or "messages" or "settings"?Visibility.Visible:Visibility.Collapsed;}
+  {string? route=item.Tag?.ToString();item.Visibility=route is "overview" or "messages" or "settings"?Visibility.Visible:Visibility.Collapsed;}
   foreach(var button in new FrameworkElement[]{AlertSettingsTab,RuleSettingsTab,ReceiveSettingsTab,PlayPlain,PlayFlat,PlayTail})button.Visibility=Visibility.Collapsed;
-  OverviewGroupBox.MaxLength=120;GroupSearchBox.MaxLength=120;
+  OverviewGroupBox.MaxLength=256;GroupSearchBox.MaxLength=256;
   InputMode.SelectedIndex=1;SavedPasteGroups.ItemsSource=Store.ManualGroups();
-  SelectPage("input");RenderCompactConnection();
+  Store.SaveAutoReceiveConfiguredGroups(false);SelectPage("overview");RenderCompactConnection();
  }
  private void ManualGroupChanged()
  {
-  string group=InputGroup.Text.Trim();if(group==_manualGroup)return;
-  _manualGroup=group;_pasteDraft=null;InputText.Text="";
-  Notice.IsOpen=false;
-  if(group.Length>0){var data=Store.GetOverviewWorkspace(new(OverviewTime.Day(OverviewTime.LocalNow.Date),"今天",ConversationFilter.ExactName(group)));PasteGroupSummary.Text=$"{group} · 今日已计入{data.Numbers.IncludedMessages}条 · {data.Numbers.CombinedAmount:0.##}元 · 待处理{data.Numbers.ExcludedMessages}条";}else PasteGroupSummary.Text="先填写当前核对的群，再粘贴下注内容。";
+  if(_manualDashboard!=null)return;
+  _pasteDraft=null;InputText.Text="";
  }
  private void SavedPasteGroupChanged(object sender,SelectionChangedEventArgs e)
  {if(SavedPasteGroups.SelectedItem is string group)InputGroup.Text=group;}
  private void PreviewPasteInput()
  {
-  var draft=Service.PreviewPaste(InputText.Text,InputGroup.Text,InputMode.SelectedIndex==1);
+  if(_manualSession is null)throw new InvalidOperationException("请先在右侧创建或选择会话。");
+  var draft=Service.PreviewPaste(InputText.Text,_manualSession.Name,InputMode.SelectedIndex==1,_manualSession.Id);
   DisplayBatch(draft.Rows);_pasteDraft=draft;
   decimal sum=draft.Rows.Where(x=>x.Result.IsRecognized).Sum(x=>x.Result.Items.Sum(i=>i.Amount));
   PreviewCategory.Text=$"本次可计入 {sum:0.##} 元";
-  PreviewEvidence.Text=$"当前群：{draft.Group} · {draft.Rows.Count}条 · 待处理{draft.Rows.Count(x=>!x.Result.IsRecognized)}条。尚未入账。";
-  PreviewWarnings.Text=Service.PreviouslyPasted(draft)?"本群已有相同原文；确认时会询问是否作为新增下注追加。":"重复号码和重复行按实际次数累计；不明确的记录保存为待处理。";
+  PreviewEvidence.Text=$"当前会话：{draft.Group} · {draft.Rows.Count}条 · 待处理{draft.Rows.Count(x=>!x.Result.IsRecognized)}条。尚未入账。";
+  PreviewWarnings.Text=Service.PreviouslyPasted(draft)?"本会话已有相同原文；确认时会询问是否作为新增下注追加。":"重复号码和重复行按实际次数累计；不明确的记录保存为待处理。";
  }
  private async Task CommitPasteInputAsync()
  {
@@ -45,17 +44,17 @@ public sealed partial class MainWindow
    var draft=_pasteDraft;
    if(Service.PreviouslyPasted(draft))
    {
-    var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,Title="本群已有相同下注内容",Content="如果是客户再次下单，请选择追加；如果是误重复粘贴，请取消。",PrimaryButtonText="作为新下注追加",CloseButtonText="取消"};
+    var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,Title="本会话已有相同下注内容",Content="如果是客户再次下单，请选择追加；如果是误重复粘贴，请取消。",PrimaryButtonText="作为新下注追加",CloseButtonText="取消"};
     if(await DialogPresentation.ShowAsync(dialog)!=ContentDialogResult.Primary)return;
    }
    if(!ReferenceEquals(draft,_pasteDraft)||_previewContext!=InputContext)throw new InvalidOperationException("群或内容已变化，请重新预览。");
    var results=Service.CommitPaste(draft);_pasteDraft=null;_lastSavedId=results.Last().Message.Id;
    UpdateCounts();SavedPasteGroups.ItemsSource=Store.ManualGroups();RefreshOverviewConversations();
-   var filter=new OverviewFilter(OverviewTime.Day(OverviewTime.LocalNow.Date),"今天",ConversationFilter.ExactName(draft.Group));
+   var filter=new OverviewFilter(OverviewTime.Day(OverviewTime.LocalNow.Date),"今天",SessionScope);
    var group=Store.GetOverviewWorkspace(filter);
    PasteGroupSummary.Text=$"{draft.Group} · 今日已计入{group.Numbers.IncludedMessages}条 · {group.Numbers.CombinedAmount:0.##}元 · 待处理{group.Numbers.ExcludedMessages}条";
    Show($"已保存到「{draft.Group}」：新增{results.Count(x=>!x.Duplicate)}条。原文及未识别内容均保存在本机。");
-   OverviewGroupBox.Text=ConversationFilter.ExactName(draft.Group);RefreshOverviewConversations();
+   OverviewGroupBox.Text=SessionScope;RefreshOverviewConversations();RefreshManualSessions();await RefreshOverviewAsync();
   }
   catch(Exception ex)when(ex is ArgumentException or InvalidOperationException){Show(ex.Message,true);}
   finally{_pasteSaving=false;}
@@ -63,25 +62,36 @@ public sealed partial class MainWindow
  private void PasteGroupOverviewClick(object sender,RoutedEventArgs e)
  {
   if(string.IsNullOrWhiteSpace(InputGroup.Text)){Show("请先选择当前群。",true);return;}
-  OverviewGroupBox.Text=ConversationFilter.ExactName(InputGroup.Text.Trim());RefreshOverviewConversations();_overviewMarket="";_overviewPlay="";ClassificationSegments();SelectPage("overview");
+  OverviewGroupBox.Text=SessionScope;RefreshOverviewConversations();_overviewMarket="";_overviewPlay="";ClassificationSegments();SelectPage("overview");
  }
  internal async Task<object> RunPasteWorkflowSmokeAsync(string directory)
  {
-  if(!_manualEntry||captureEnabled)throw new InvalidOperationException("Manual-only test required");
+  if(!_manualEntry||captureEnabled||_manualDashboard is null)throw new InvalidOperationException("Manual dashboard required");
   await Task.Delay(400);
-  InputGroup.Text="核对A（合成）";await Task.Delay(100);InputText.Text="08.16个15米\n44各5米，44=30米\n未知下注";PreviewPasteInput();
-  if(_pasteDraft is null||Store.Stats().Total!=0||!PreviewCategory.Text.Contains("65"))throw new Exception("Preview mismatch or preview wrote data");
-  await CommitPasteInputAsync();
-  if(Store.Stats().Total!=3||_pasteDraft!=null)throw new Exception("Commit failed");
-  await CommitPasteInputAsync();if(Store.Stats().Total!=3)throw new Exception("Double-click duplicate");
-  InputGroup.Text="核对A2（合成）";await Task.Delay(100);if(InputText.Text.Length!=0)throw new Exception("Stale group draft");
-  InputText.Text="08各100";PreviewPasteInput();await CommitPasteInputAsync();
-  var a=Store.GetOverviewWorkspace(new(null,"A",ConversationFilter.ExactName("核对A（合成）")));
-  if(a.Numbers.CombinedAmount!=65||a.Numbers.IncludedMessages!=2||a.Numbers.ExcludedMessages!=1)throw new Exception("Groups mixed");
-  InputGroup.Text="核对A（合成）";await Task.Delay(100);InputText.Text="08各10";PreviewPasteInput();
-  await CaptureRootAsync(directory,"paste-entry.png");
-  PasteGroupOverviewClick(this,new());await Task.Delay(350);await CaptureRootAsync(directory,"paste-group-overview.png");
+  async Task SessionDialog(bool rename,string name,string capture)
+  {
+   DialogPresentation.Capture=async dialog=>{
+    if(dialog.Content is not StackPanel content||content.Children.OfType<TextBox>().FirstOrDefault() is not{} input)throw new Exception("Missing session name editor");
+    input.Text=name;await Task.Delay(100);await CaptureRootAsync(directory,capture);
+    var primary=FindVisualName(dialog,"PrimaryButton") as Button??throw new Exception("Missing primary dialog action");
+    var peer=new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(primary);((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)peer.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Invoke)).Invoke();await Task.Delay(150);
+   };
+   try{await EditManualSessionAsync(rename);}finally{DialogPresentation.Capture=null;}
+   if(_manualSession?.Name!=name)throw new Exception("Session dialog did not apply");
+  }
+  await SessionDialog(false,"会话A（合成）","session-create.png");var a=_manualSession!;
+  var b=Store.SaveManualSession(null,"会话B（合成）");
+  SelectManualSession(a);InputText.Text="08.16个15米\n44各5米，44=30米\n未知下注";await Task.Delay(100);PreviewPasteInput();
+  if(_pasteDraft is null||Store.Stats().Total!=0||!PreviewCategory.Text.Contains("65"))throw new Exception("Preview mismatch or write");
+  await CommitPasteInputAsync();await CommitPasteInputAsync();if(Store.Stats().Total!=3)throw new Exception("Double click duplicated");
+  SelectManualSession(b);if(InputText.Text.Length!=0)throw new Exception("Stale session draft");InputText.Text="08各100";await Task.Delay(100);PreviewPasteInput();await CommitPasteInputAsync();
+  SelectManualSession(a);await SessionDialog(true,"工作群A（已改名）","session-rename.png");a=_manualSession!;
+  var totals=Store.GetOverviewWorkspace(new(null,"A",a.Scope));if(totals.Numbers.CombinedAmount!=65||totals.Statistics.Stats.Total!=3)throw new Exception("Session isolation/rename failed");
+  InputText.Text="08各10";await Task.Delay(100);PreviewPasteInput();await Task.Delay(300);Root.UpdateLayout();
+  if(_page!="overview"||_manualDashboard.Visibility!=Visibility.Visible||InputText.ActualHeight<80||NumberGrid.ActualHeight<=0)throw new Exception("Input and overview must share one page");
+  if(!Navigation.Items.OfType<ListBoxItem>().Where(x=>x.Visibility==Visibility.Visible).Select(x=>x.Tag?.ToString()).SequenceEqual(new[]{"overview","messages","settings"}))throw new Exception("Separate paste navigation remains");
+  await CaptureRootAsync(directory,"paste-entry.png");await CaptureRootAsync(directory,"paste-group-overview.png");
   SelectPage("messages");RefreshMessages();await Task.Delay(250);await CaptureRootAsync(directory,"paste-records.png");
-  return new{Success=true,SyntheticOnly=true,NoWeChat=true,PreviewReadOnly=true,DoubleClickIdempotent=true,GroupSwitchClearsDraft=true,ExactGroupIsolation=true,Saved=4,GroupAAmount=65};
+  return new{Success=true,SyntheticOnly=true,NoWeChat=true,InputAndOverviewTogether=true,RightSessionList=true,CreateAndRenameDialogsApplied=true,PreviewReadOnly=true,DoubleClickIdempotent=true,SessionSwitchClearsDraft=true,RenamePreservesAmount=true,SessionIsolation=true,Saved=4,SessionAAmount=65};
  }
 }

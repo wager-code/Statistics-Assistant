@@ -20,7 +20,7 @@ public sealed partial class MessageStore
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var message = Read<MessageRecord>(reader.GetString(0)); if(!MessageClassification.Matches(message,filter))continue; board.Add(message);
-                overview.Add(new(message.CreatedAt, message.GroupName, message.Current.Category, message.ReviewStatus, message.Origin){GroupId=message.NativeIdentity?.RoomId});
+                overview.Add(new(message.CreatedAt, message.GroupName, message.Current.Category, message.ReviewStatus, message.Origin){GroupId=message.NativeIdentity?.RoomId,ManualSessionId=message.ManualSessionId});
                 if (recent.Count < 6) recent.Add(message);
             }
         }

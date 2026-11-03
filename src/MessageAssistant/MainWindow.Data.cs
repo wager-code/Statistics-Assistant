@@ -73,6 +73,7 @@ public sealed partial class MainWindow
             try{preserved=Store.RestoreBackup(file.Path,resumeConfiguredReception:captureEnabled);}
             finally{if(!_manualEntry)ResumeAlerts();if(captureEnabled){Store.SaveAutoReceiveConfiguredGroups(true);_ = PollCaptureAsync();}}
             MonitorPage.Configure(Store);ParserPage.Configure(Store);ParserPage.Reload();UpdateCounts();RefreshRules();_selectedId=null;_lastSavedId=null;ClearInspector();importRows=null;CommitImportButton.IsEnabled=false;ImportPreviewList.ItemsSource=null;
+            if(_manualEntry){var sessions=Store.ManualSessions();SelectManualSession(sessions.FirstOrDefault(x=>x.Id==Store.ActiveManualSession())??sessions.FirstOrDefault());}
             Show((_manualEntry?"恢复完成，本地记录已载入。恢复前的数据已保存到：":"恢复完成，正在自动连接已开启的群。恢复前的数据已保存到：")+preserved);
         }
         catch(Exception ex){Show(ex is ArgumentException or InvalidOperationException or InvalidDataException?ex.Message:$"恢复未完成（0x{ex.HResult:X8}）；请保留原数据库和备份。",true);}

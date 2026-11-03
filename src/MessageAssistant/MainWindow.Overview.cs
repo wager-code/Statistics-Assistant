@@ -88,7 +88,7 @@ public sealed partial class MainWindow
             window = OverviewTime.Preset(SelectedPeriod, OverviewTime.LocalNow, OverviewSingleDate.Date?.Date);
         }
         string label = (OverviewPeriodBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "统计范围";
-        return new(window, label, OverviewGroupBox.Text.Trim(), OverviewDemoBox.IsChecked == true,Market:_overviewMarket,Play:_overviewPlay);
+        return new(window, label, OverviewGroupBox.Text.Trim(), OverviewDemoBox.IsChecked == true,Market:_overviewMarket,Play:_overviewPlay){SessionName=_manualEntry?_manualSession?.Name:null};
     }
     private async Task RefreshOverviewAsync()
     {
