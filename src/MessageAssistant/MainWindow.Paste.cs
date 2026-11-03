@@ -14,6 +14,9 @@ public sealed partial class MainWindow
   foreach(var item in Navigation.Items.OfType<ListBoxItem>())
   {string? route=item.Tag?.ToString();item.Visibility=route is "overview" or "messages" or "settings"?Visibility.Visible:Visibility.Collapsed;}
   foreach(var button in new FrameworkElement[]{AlertSettingsTab,RuleSettingsTab,ReceiveSettingsTab,PlayFlat,PlayTail})button.Visibility=Visibility.Collapsed;
+  MarketMacau.Content=MarketMacau.Tag="新澳门";MarketNewMacau.Content=MarketNewMacau.Tag="香港";
+  ReviewMarketBox.Items.Clear();foreach(string name in new[]{"全部彩种","新澳门","香港","待确认"})ReviewMarketBox.Items.Add(new ComboBoxItem{Content=name,Tag=name=="全部彩种"?"":name});
+  if(Store.Query(limit:-1).Any(x=>x.ClassificationMarket=="澳门"))ReviewMarketBox.Items.Add(new ComboBoxItem{Content="澳门（历史）",Tag="澳门"});ReviewMarketBox.SelectedIndex=0;
   OverviewGroupBox.MaxLength=256;GroupSearchBox.MaxLength=256;
   InputMode.SelectedIndex=1;SavedPasteGroups.ItemsSource=Store.ManualGroups();
   Store.SaveAutoReceiveConfiguredGroups(false);SelectPage("overview");RenderCompactConnection();
@@ -99,7 +102,13 @@ public sealed partial class MainWindow
   PlaySpecial.IsChecked=true;PlayClick(PlaySpecial,new());await Task.Delay(350);if(_numberBoardSnapshot?.NumberAmount!=65)throw new Exception("Special amount mixed with plain");await CaptureRootAsync(directory,"play-special.png");
   _allPlayButton!.IsChecked=true;PlayClick(_allPlayButton,new());await Task.Delay(350);if(_numberBoardSnapshot?.NumberAmount!=100)throw new Exception("All-play total incorrect");
   await CaptureRootAsync(directory,"paste-entry.png");await CaptureRootAsync(directory,"paste-group-overview.png");
+  InputText.Text="香港49/12";await Task.Delay(100);PreviewPasteInput();await CommitPasteInputAsync();
+  MarketNewMacau.IsChecked=true;MarketClick(MarketNewMacau,new());await Task.Delay(350);if(_numberBoardSnapshot?.NumberAmount!=12||_numberBoardSnapshot.Filter.Market!="香港")throw new Exception("Hong Kong filter mixed markets");await CaptureRootAsync(directory,"market-hongkong.png");
+  MarketMacau.IsChecked=true;MarketClick(MarketMacau,new());await Task.Delay(350);if(_numberBoardSnapshot?.NumberAmount!=100||_numberBoardSnapshot.Filter.Market!="新澳门")throw new Exception("New Macau filter/default incorrect");
+  _overviewMarket="";ClassificationSegments();
   SelectPage("messages");RefreshMessages();ReviewPlayBox.SelectedIndex=2;await Task.Delay(250);if(_shown.Count!=2||_shown.Any(x=>x.ClassificationPlay!="平码"))throw new Exception("Message play filter failed");await CaptureRootAsync(directory,"paste-records.png");
-  return new{Success=true,SyntheticOnly=true,NoWeChat=true,InputAndOverviewTogether=true,RightSessionList=true,CreateAndRenameDialogsApplied=true,PreviewReadOnly=true,DoubleClickIdempotent=true,SessionSwitchClearsDraft=true,RenamePreservesAmount=true,SessionIsolation=true,PlainSpecialFilters=true,MessagePlayFilter=true,Saved=6,SessionAAmount=100,PlainAmount=35,SpecialAmount=65};
+  ReviewPlayBox.SelectedIndex=0;ReviewMarketBox.SelectedItem=ReviewMarketBox.Items.OfType<ComboBoxItem>().Single(x=>x.Tag?.ToString()=="香港");await Task.Delay(200);if(_shown.Count!=1||_shown[0].ClassificationMarket!="香港")throw new Exception("Hong Kong message filter failed");await CaptureRootAsync(directory,"market-records.png");
+  SelectPage("parser");ParserPage.AssertCurrentMarkets();await Task.Delay(200);await CaptureRootAsync(directory,"market-settings.png");
+  return new{Success=true,SyntheticOnly=true,NoWeChat=true,InputAndOverviewTogether=true,RightSessionList=true,CreateAndRenameDialogsApplied=true,PreviewReadOnly=true,DoubleClickIdempotent=true,SessionSwitchClearsDraft=true,RenamePreservesAmount=true,SessionIsolation=true,PlainSpecialFilters=true,MessagePlayFilter=true,CurrentMarkets=true,DefaultNewMacau=true,HongKongAmount=12,HongKongAliasSettings=true,Saved=7,SessionAAmount=112,PlainAmount=35,SpecialAmount=65};
  }
 }

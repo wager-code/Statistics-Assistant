@@ -25,8 +25,8 @@ public static class PastedBetParser
   try
   {
    string text=raw.Normalize(NormalizationForm.FormKC).Replace("\r\n","\n").Replace('\r','\n').Trim();
-   string market="澳门",play="特码";
-   foreach(var alias in config.NewMacauAliases.Select(x=>(x,"新澳门")).Concat(config.MacauAliases.Select(x=>(x,"澳门"))).OrderByDescending(x=>x.x.Length))
+   string market="新澳门",play="特码";
+   foreach(var alias in config.CurrentNewMacauAliases.Select(x=>(x,"新澳门")).Concat(config.HongKongAliases.Select(x=>(x,"香港"))).OrderByDescending(x=>x.x.Length))
     if(text.StartsWith(alias.x,StringComparison.Ordinal)){market=alias.Item2;text=text[alias.x.Length..].TrimStart(' ',':',',','，','：');break;}
    // Explicit plain play overrides the special-play default for this entry only.
    if(text.StartsWith("平码",StringComparison.Ordinal)||text.StartsWith("正码",StringComparison.Ordinal)){play="平码";text=text[2..].TrimStart(' ',':',',','，','：');}

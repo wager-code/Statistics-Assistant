@@ -80,7 +80,7 @@ public sealed partial class MainWindow
  private async void EditResultDialogClick(object sender,RoutedEventArgs e)
  {
   if(_selectedId is null)return;var record=Store.Find(_selectedId);if(record is null)return;
-  var market=new ComboBox{Header="彩种",ItemsSource=new[]{"澳门","新澳门","待确认"},SelectedItem=record.ClassificationMarket,HorizontalAlignment=HorizontalAlignment.Stretch};
+  var market=new ComboBox{Header="彩种",ItemsSource=_manualEntry?(record.ClassificationMarket=="澳门"?new[]{"新澳门","香港","待确认","澳门"}:new[]{"新澳门","香港","待确认"}):new[]{"澳门","新澳门","香港","待确认"},SelectedItem=record.ClassificationMarket,HorizontalAlignment=HorizontalAlignment.Stretch};
   var play=new ComboBox{Header="玩法",ItemsSource=new[]{"特码","平码","平特","尾组","未注明"},SelectedItem=record.ClassificationPlay,HorizontalAlignment=HorizontalAlignment.Stretch};
   var items=new StackPanel{Spacing=8};var editors=new List<(Grid Row,TextBox Number,NumberBox Amount)>();var total=new TextBlock{FontSize=18,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,HorizontalAlignment=HorizontalAlignment.Right};
   void Sum()=>total.Text="合计 "+NumberBoardCsv.Money(editors.Where(x=>double.IsFinite(x.Amount.Value)&&x.Amount.Value>=0&&x.Amount.Value<=(double)NumberAmountParser.MaxAmount).Sum(x=>(decimal)x.Amount.Value))+"元";

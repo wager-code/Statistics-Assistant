@@ -60,9 +60,9 @@
          <ColumnDefinition />
          <ColumnDefinition Width="70" />
         </Grid.ColumnDefinitions>
-        <TextBlock Text="澳门" VerticalAlignment="Center" />
+        <TextBlock x:Name="SecondMarketText" Text="澳门" VerticalAlignment="Center" />
         <TextBlock x:Name="MacauAliasesText" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" Visibility="Collapsed" />
-        <Button Grid.Column="2" Content="修改" Tag="澳门" Click="EditAliasesClick" Foreground="#00865D" Background="White" BorderBrush="#00865D" />
+        <Button x:Name="SecondMarketEdit" Grid.Column="2" Content="修改" Tag="澳门" Click="EditAliasesClick" Foreground="#00865D" Background="White" BorderBrush="#00865D" />
         <ItemsControl x:Name="MacauAliasChips" Grid.Column="1" VerticalAlignment="Center">
          <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -130,7 +130,7 @@
        <TextBlock Text="支持各数X / 各X一个数，以及特＋单生肖＋总额精确平摊。不自动推定历史年份，不把整生肖金额复制到每个号码；保存后只影响新识别。" TextWrapping="Wrap" Foreground="#667085" FontSize="12" />
        <TextBlock Text="识别边界" FontSize="18" FontWeight="SemiBold" />
        <TextBlock Text="号码范围：01–49" />
-       <TextBlock Text="未写彩种：默认澳门" />
+       <TextBlock x:Name="DefaultMarketText" Text="未写彩种：默认澳门" />
        <TextBlock Text="玩法：默认特码；明确平码/正码归平码" />
        <TextBlock Text="不按群或上一条消息推断彩种。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />
        <TextBlock Text="粘贴新规则按完整金额段解析；重复号码按次数累计。连肖金额、含糊口语金额和撤单保留待处理。" Foreground="#667085" FontSize="12" TextWrapping="Wrap" />

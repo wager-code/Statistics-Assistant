@@ -3,13 +3,20 @@ namespace MessageAssistant.Core;
 public sealed record ParserConfiguration(string[] MacauAliases,string[] NewMacauAliases,bool Each=true,bool Slash=true,bool Buy=true,bool Tails=true,bool Mi=true)
 {
  public string? ZodiacTableVersion {get;init;}
+ // Separate current manual aliases from the legacy Macau configuration. Old saved
+ // configurations keep their custom aliases without rewriting historical results.
+ public string[]? PastedNewMacauAliases {get;init;}
+ public string[] HongKongAliases {get;init;}=["香港"];
+ [System.Text.Json.Serialization.JsonIgnore]
+ public string[] CurrentNewMacauAliases=>PastedNewMacauAliases??(NewMacauAliases??[]).Concat(MacauAliases??[]).Distinct(StringComparer.Ordinal).ToArray();
  public static ParserConfiguration Default=>new(["澳门","奥门","门"],["新澳门","新奥","新澳"]);
  public void Validate()
  {
   if(ZodiacTableVersion is not(null or "2026-horse"))throw new ArgumentException("请选择受支持的生肖号码表，不能自动推定历史年份。");
-  foreach(var list in new[]{MacauAliases,NewMacauAliases})
+  foreach(var list in new[]{MacauAliases,NewMacauAliases,CurrentNewMacauAliases,HongKongAliases})
    if(list is null||list.Length is <1 or >24||list.Any(x=>string.IsNullOrWhiteSpace(x)||x.Length>16||x.Any(c=>!char.IsLetter(c)))||list.Distinct(StringComparer.Ordinal).Count()!=list.Length)throw new ArgumentException("别名需为1–16个文字，每个彩种1–24项，不能重复。");
   if(MacauAliases.Intersect(NewMacauAliases,StringComparer.Ordinal).Any())throw new ArgumentException("两个彩种不能使用相同别名。");
+  if(CurrentNewMacauAliases.Intersect(HongKongAliases,StringComparer.Ordinal).Any())throw new ArgumentException("新澳门与香港不能使用相同别名。");
  }
 }
 
@@ -20,6 +27,7 @@ public static class MessageClassification
  {
   string tag=value.SourceLabel??"";
   if(tag.StartsWith("新澳门|",StringComparison.Ordinal))return "新澳门";
+  if(tag.StartsWith("香港|",StringComparison.Ordinal))return "香港";
   if(tag.StartsWith("澳门|",StringComparison.Ordinal)||tag is "门" or "门特")return "澳门";
   // Legacy numeric records have no market tag. Apply the same default as new
   // recognition without rewriting their original result or review history.

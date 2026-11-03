@@ -836,7 +836,7 @@
           <Button Grid.Column="1" Content="确认入账" Click="SubmitClick" HorizontalAlignment="Stretch" Background="#F2F7F3" BorderBrush="#E1EBE3" />
          </Grid>
          <Border Background="#F2F7F3" CornerRadius="9" Padding="12">
-          <TextBlock Text="默认澳门特码；支持各/个、每个/每号/各买、单号斜杠/等号。按行模式每行独立；整段有不明确内容时不累计该段。" TextWrapping="Wrap" FontSize="11" Foreground="#5D7365" />
+          <TextBlock Text="默认新澳门特码；支持各/个、每个/每号/各买、单号斜杠/等号。按行模式每行独立；整段有不明确内容时不累计该段。" TextWrapping="Wrap" FontSize="11" Foreground="#5D7365" />
          </Border>
         </StackPanel>
        </Border>
