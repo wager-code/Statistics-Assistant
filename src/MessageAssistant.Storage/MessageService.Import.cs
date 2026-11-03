@@ -5,17 +5,17 @@ using MessageAssistant.Core;
 namespace MessageAssistant.Storage;
 public sealed partial class MessageService
 {
-    public Recognition[] PreviewImports(IReadOnlyList<ImportedMessage> rows)
+    public Recognition[] PreviewImports(IReadOnlyList<ImportedMessage> rows,bool pastedRules=false)
     {
         if (rows.Count is 0 or > TextImport.MaxMessages) throw new ArgumentException("每次导入需要1–10000条消息。");
         var rules = store.Rules(); var memories = store.Memories();var configuration=store.ParsingConfiguration();
-        return rows.Select(row => { TextImport.Validate(row); return _engine.Recognize(row.Text, row.Group.Trim(), MessageOrigin.ImportedText, rules, memories,configuration:configuration); }).ToArray();
+        return rows.Select(row => { TextImport.Validate(row); return pastedRules?PastedBetParser.Parse(row.Text,configuration):_engine.Recognize(row.Text, row.Group.Trim(), MessageOrigin.ImportedText, rules, memories,configuration:configuration); }).ToArray();
     }
-    public IReadOnlyList<SubmitResult> Import(IReadOnlyList<ImportedMessage> rows)
+    public IReadOnlyList<SubmitResult> Import(IReadOnlyList<ImportedMessage> rows,bool pastedRules=false)
     {
         if (rows.Count is 0 or > TextImport.MaxMessages) throw new ArgumentException("每次导入需要1–10000条消息。");
         var now = DateTimeOffset.Now;
-        var decisions = PreviewImports(rows);
+        var decisions = PreviewImports(rows,pastedRules);
         var prepared = rows.Select((row, index) =>
         {
             TextImport.Validate(row);

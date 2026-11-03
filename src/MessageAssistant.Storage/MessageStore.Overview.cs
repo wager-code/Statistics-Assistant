@@ -7,7 +7,7 @@ namespace MessageAssistant.Storage;
 public sealed partial class MessageStore
 {
     private const string TimeFilterSql = "($from IS NULL OR CreatedAt >= $from) AND ($until IS NULL OR CreatedAt < $until) AND ($includeDemo=1 OR Origin<>'Synthetic')";
-    private const string TextFilterSql = "($q='' OR instr(lower(Body),lower($q))>0 OR instr(lower(coalesce(Category,'')),lower($q))>0) AND ($group='' OR instr(lower(GroupName),lower($group))>0 OR json_extract(Messages.Payload,'$.NativeIdentity.RoomId')=$group)";
+    private const string TextFilterSql = "($q='' OR instr(lower(Body),lower($q))>0 OR instr(lower(coalesce(Category,'')),lower($q))>0) AND ($group='' OR (substr($group,1,11)='group-name:' AND GroupName=substr($group,12)) OR (substr($group,1,11)<>'group-name:' AND (instr(lower(GroupName),lower($group))>0 OR json_extract(Messages.Payload,'$.NativeIdentity.RoomId')=$group)))";
     private static void BindTime(SqliteCommand command, TimeWindow? window, bool includeSynthetic)
     {
         command.Parameters.AddWithValue("$from", window is null ? DBNull.Value : OverviewTime.Iso(window.From));

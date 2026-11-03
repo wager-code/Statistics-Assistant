@@ -291,7 +291,7 @@
       <ListBoxItem Tag="input" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
        <StackPanel Orientation="Horizontal" Spacing="13">
         <SymbolIcon Symbol="Edit" Width="18" />
-        <TextBlock Text="输入识别" FontSize="16" />
+        <TextBlock Text="粘贴录入" FontSize="15" />
        </StackPanel>
       </ListBoxItem>
       <ListBoxItem Tag="receive" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
@@ -521,7 +521,7 @@
         </StackPanel>
        </Border>
        <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="补录消息" Tag="input" Click="WorkspaceRouteClick" />
+        <Button Content="粘贴录入" Tag="input" Click="WorkspaceRouteClick" />
         <DropDownButton Content="更多">
          <DropDownButton.Flyout>
           <MenuFlyout>
@@ -599,7 +599,7 @@
           </Grid.ColumnDefinitions>
           <TextBlock x:Name="BoardScopeText" TextWrapping="Wrap" Text="今天 · 全部群组" FontSize="12" Foreground="#666666" VerticalAlignment="Center" />
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-           <Button Content="补录消息" Tag="input" Click="WorkspaceRouteClick" />
+           <Button Content="粘贴录入" Tag="input" Click="WorkspaceRouteClick" />
            <DropDownButton Content="更多" MinHeight="40">
             <DropDownButton.Flyout>
              <MenuFlyout>
@@ -801,7 +801,7 @@
           </Grid.ColumnDefinitions>
           <StackPanel Spacing="5">
            <HyperlinkButton Content="← 返回统计总览" Tag="overview" Click="WorkspaceRouteClick" HorizontalAlignment="Left" />
-           <TextBlock Text="原始消息" FontSize="18" FontWeight="SemiBold" />
+           <TextBlock Text="当前群的下注内容" FontSize="18" FontWeight="SemiBold" />
            <TextBlock Text="保留原文，识别后再逐项检查" FontSize="12" Foreground="#5D7365" />
           </StackPanel>
           <HyperlinkButton Grid.Column="1" Content="填入示例" Click="DemoClick" Foreground="#178462" Padding="8,0" VerticalAlignment="Top" />
@@ -811,13 +811,14 @@
            <ColumnDefinition />
            <ColumnDefinition />
           </Grid.ColumnDefinitions>
-          <TextBox x:Name="InputGroup" Header="群组名称" PlaceholderText="选填，例如：测试群" MaxLength="100" TextChanged="InputContextChanged" />
+          <TextBox x:Name="InputGroup" Header="当前核对的群（必填）" PlaceholderText="填写群名称，例如：代理A群" MaxLength="100" TextChanged="InputContextChanged" />
           <ComboBox x:Name="InputMode" Grid.Column="1" Header="输入方式" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="InputModeChanged">
-           <ComboBoxItem Content="单条消息" />
+           <ComboBoxItem Content="整段解析（含多行）" />
            <ComboBoxItem Content="按行批量（每行一条）" />
           </ComboBox>
          </Grid>
-         <TextBox x:Name="InputText" PlaceholderText="在这里输入或粘贴消息…" AcceptsReturn="True" TextWrapping="Wrap" Height="245" MaxLength="32768" TextChanged="InputTextChanged" Background="#FAFCFA" FontSize="16" Padding="14" />
+         <ComboBox x:Name="SavedPasteGroups" Header="选择已录入群" PlaceholderText="也可在上方填写新群" SelectionChanged="SavedPasteGroupChanged" HorizontalAlignment="Stretch" />
+         <TextBox x:Name="InputText" PlaceholderText="粘贴当前群的下注内容；先识别预览，再确认入账…" AcceptsReturn="True" TextWrapping="Wrap" Height="245" MaxLength="32768" TextChanged="InputTextChanged" Background="#FAFCFA" FontSize="14" Padding="14" />
          <Grid>
           <Grid.ColumnDefinitions>
            <ColumnDefinition />
@@ -831,11 +832,11 @@
            <ColumnDefinition />
            <ColumnDefinition />
           </Grid.ColumnDefinitions>
-          <Button Content="开始识别" Click="PreviewClick" Style="{StaticResource AccentButtonStyle}" Background="#178462" Foreground="White" HorizontalAlignment="Stretch" Padding="16,12" FontWeight="SemiBold" />
-          <Button Grid.Column="1" Content="识别并保存" Click="SubmitClick" HorizontalAlignment="Stretch" Background="#F2F7F3" BorderBrush="#E1EBE3" />
+          <Button Content="识别预览" Click="PreviewClick" Style="{StaticResource AccentButtonStyle}" Background="#178462" Foreground="White" HorizontalAlignment="Stretch" Padding="16,12" FontWeight="SemiBold" />
+          <Button Grid.Column="1" Content="确认入账" Click="SubmitClick" HorizontalAlignment="Stretch" Background="#F2F7F3" BorderBrush="#E1EBE3" />
          </Grid>
          <Border Background="#F2F7F3" CornerRadius="9" Padding="12">
-          <TextBlock Text="支持连字符、斜杠、米/元、中文金额与尾数组。按行模式会拆分换行；一条消息自身有换行时请选择单条。" TextWrapping="Wrap" FontSize="11" Foreground="#5D7365" />
+          <TextBlock Text="默认澳门特码；支持各/个、每个/每号/各买、单号斜杠/等号。按行模式每行独立；整段有不明确内容时不累计该段。" TextWrapping="Wrap" FontSize="11" Foreground="#5D7365" />
          </Border>
         </StackPanel>
        </Border>
@@ -874,6 +875,8 @@
          </ScrollViewer>
          <ItemsControl x:Name="BatchResultList" ItemTemplate="{StaticResource BatchTemplate}" Visibility="Collapsed" />
          <HyperlinkButton Content="打开刚保存的消息 →" Click="OpenLastClick" Foreground="#178462" Padding="0,4" HorizontalAlignment="Left" />
+         <TextBlock x:Name="PasteGroupSummary" TextWrapping="Wrap" FontSize="14" Foreground="#178462" />
+         <Button Content="查看当前群统计" Click="PasteGroupOverviewClick" HorizontalAlignment="Left" />
          <TextBlock Text="自动识别与人工确认分别标记；原文和修改记录始终保留。" TextWrapping="Wrap" Foreground="#5D7365" FontSize="11" />
         </StackPanel>
        </Border>
@@ -1040,7 +1043,7 @@
               <RowDefinition Height="Auto" />
              </Grid.RowDefinitions>
              <StackPanel x:Name="OriginalPane" Spacing="10">
-              <TextBlock Text="原始消息" Foreground="#111827" FontSize="{StaticResource UiBodyFontSize}" />
+              <TextBlock Text="当前群的下注内容" Foreground="#111827" FontSize="{StaticResource UiBodyFontSize}" />
               <Border Background="#F4F6F8" BorderBrush="#D6DDE3" BorderThickness="1" CornerRadius="6" Padding="12,10">
                <TextBlock x:Name="DetailBody" TextWrapping="Wrap" MaxHeight="160" FontSize="{StaticResource UiBodyFontSize}" IsTextSelectionEnabled="True" MaxLines="4" TextTrimming="CharacterEllipsis" />
               </Border>

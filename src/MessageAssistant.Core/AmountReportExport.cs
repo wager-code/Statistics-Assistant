@@ -12,7 +12,7 @@ public static class AmountReportExport
   var omitted=snapshot.Records.Where(x=>NumberBoardPolicy.ExclusionReason(x) is not null).ToArray();
   object?[][] scope=[
    ["项目","内容"],["统计范围",snapshot.Filter.Label],["起止时间",snapshot.Filter.Window is null?"全部时间":OverviewTime.Describe(snapshot.Filter.Window)],
-   ["群组筛选",snapshot.Filter.Group],["彩种",snapshot.Filter.Market.Length==0?"全部":snapshot.Filter.Market],["玩法",snapshot.Filter.Play.Length==0?"全部":snapshot.Filter.Play],["搜索",snapshot.Filter.Query],["包含演示数据",snapshot.Filter.IncludeSynthetic?"是":"否"],["快照时间",At(snapshot.GeneratedAt)],
+   ["群组筛选",ConversationFilter.Display(snapshot.Filter.Group)],["彩种",snapshot.Filter.Market.Length==0?"全部":snapshot.Filter.Market],["玩法",snapshot.Filter.Play.Length==0?"全部":snapshot.Filter.Play],["搜索",snapshot.Filter.Query],["包含演示数据",snapshot.Filter.IncludeSynthetic?"是":"否"],["快照时间",At(snapshot.GeneratedAt)],
    ["范围消息数",snapshot.Records.Count],["计入金额消息数",amounts.IncludedMessages],["未计入金额消息数",amounts.ExcludedMessages],
    ["号码金额",amounts.NumberAmount],["尾组金额（不展开）",amounts.TailAmount],["合计金额",amounts.CombinedAmount],
    ["说明","使用当前有效字段。自动计入不等于人工复核；无法明确识别、未复核重复号码和已排除记录不累计。"],

@@ -379,6 +379,7 @@ OverviewTests.Run(Test, Check, Throws, Fresh);
 ZodiacTests.Run(Test, Check, Fresh);
 HeaderMessageTests.Run(Test, Check, Fresh);
 DefaultPlainTests.Run(Test, Check, Fresh);
+PastedBetTests.Run(Test, Check, Fresh);
 ParserComparisonTests.Run(Test, Check, Throws, Fresh);
 ReconciliationTests.Run(Test, Check, Throws, Fresh);
 NumberBoardTests.Run(Test, Check, Throws, Fresh);

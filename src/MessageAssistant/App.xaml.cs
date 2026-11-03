@@ -10,9 +10,11 @@ public partial class App : Application
     private MainWindow? _window;
     private FileStream? _workspaceLease;
     public App() => InitializeComponent();
-    protected override async void OnLaunched(LaunchActivatedEventArgs args)
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var arguments = Environment.GetCommandLineArgs();
+        int pasteIndex=Array.IndexOf(arguments,"--paste-workflow-smoke-dir");
+        bool pasteSmoke=pasteIndex>=0&&pasteIndex+1<arguments.Length;
         int referenceIndex=Array.IndexOf(arguments,"--reference-ui-smoke-dir");
         bool referenceSmoke=referenceIndex>=0&&referenceIndex+1<arguments.Length;
         int liveIndex=Array.IndexOf(arguments,"--receive-live-dir");
@@ -32,19 +34,20 @@ public partial class App : Application
         int receiveIndex=Array.IndexOf(arguments,"--receive-smoke-dir");
         bool receiveSmoke=receiveIndex>=0&&receiveIndex+1<arguments.Length;
         bool capture = captureIndex >= 0 && captureIndex + 1 < arguments.Length;
-        string? smoke = referenceSmoke?Path.GetFullPath(arguments[referenceIndex+1]):accountSmoke?Path.GetFullPath(arguments[accountSmokeIndex+1]):auditSmoke?Path.GetFullPath(arguments[auditSmokeIndex+1]):dataSmoke?Path.GetFullPath(arguments[dataSmokeIndex+1]):nativeSmoke?Path.GetFullPath(arguments[nativeSmokeIndex+1]):monitorSmoke?Path.GetFullPath(arguments[monitorIndex+1]):receiveSmoke ? Path.GetFullPath(arguments[receiveIndex+1]) : capture ? Path.GetFullPath(arguments[captureIndex + 1]) : index >= 0 && index + 1 < arguments.Length ? Path.GetFullPath(arguments[index + 1]) : null;
+        string? smoke = pasteSmoke?Path.GetFullPath(arguments[pasteIndex+1]):referenceSmoke?Path.GetFullPath(arguments[referenceIndex+1]):accountSmoke?Path.GetFullPath(arguments[accountSmokeIndex+1]):auditSmoke?Path.GetFullPath(arguments[auditSmokeIndex+1]):dataSmoke?Path.GetFullPath(arguments[dataSmokeIndex+1]):nativeSmoke?Path.GetFullPath(arguments[nativeSmokeIndex+1]):monitorSmoke?Path.GetFullPath(arguments[monitorIndex+1]):receiveSmoke ? Path.GetFullPath(arguments[receiveIndex+1]) : capture ? Path.GetFullPath(arguments[captureIndex + 1]) : index >= 0 && index + 1 < arguments.Length ? Path.GetFullPath(arguments[index + 1]) : null;
         string data = smoke ?? live ?? WorkspaceLocation.Resolve(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), arguments.Contains("--portable"));
+        bool manual=pasteSmoke||(smoke is null&&live is null);
+        if(manual&&!pasteSmoke)data=Path.Combine(data,"manual-entry");
         try
         {
-            if(smoke is null&&live is null&&!await InitializeDesktopAlertsAsync(data))return;
             if ((smoke is not null||live is not null) && File.Exists(Path.Combine(data, "messages.db"))) throw new InvalidOperationException("Diagnostic directory must contain no existing messages.db.");
             _workspaceLease = WorkspaceLocation.Acquire(data);
             // No live receiver is attached to the unassigned legacy database.
             // Account routing activates a verified account's independent store.
-            _window = new MainWindow(data,enableLiveReceiver:false,accountGuard:smoke is null&&live is null?()=>false:null);
+            _window = new MainWindow(data,enableLiveReceiver:false,accountGuard:manual?()=>true:null,manualEntry:manual);
             _window.Activate();
             AttachWindowLifetime(_window);
-            if(smoke is null&&live is null)StartAccountRouting(data);
+            // Normal startup is local manual entry. No WeChat process/account probing.
             int directoryIndex=Array.IndexOf(arguments,"--group-directory-cache");
             if(directoryIndex>=0&&directoryIndex+1<arguments.Length)_window.ShowMonitorDirectory(Path.GetFullPath(arguments[directoryIndex+1]));
             else if(arguments.Contains("--open-monitors"))_window.ShowMonitorDirectory(null);
@@ -57,7 +60,8 @@ public partial class App : Application
                     object report;
                     try
                     {
-                        if(referenceSmoke)report=await _window.RunReferenceUiSmokeAsync(data);
+                        if(pasteSmoke)report=await _window.RunPasteWorkflowSmokeAsync(data);
+                        else if(referenceSmoke)report=await _window.RunReferenceUiSmokeAsync(data);
                         else if(accountSmoke)report=await _window.RunAccountWorkflowSmokeAsync(data);
                         else if(auditSmoke)report=await _window.RunAuditWorkflowSmokeAsync(data);
                         else if(dataSmoke)report=await _window.RunDataWorkflowSmokeAsync(data);

@@ -49,6 +49,7 @@ public sealed partial class MainWindow
     private async void RetryCaptureClick(object sender,RoutedEventArgs e){if(reception!=null)await reception.RetryAsync();}
     private async void CompactReceptionClick(object sender,RoutedEventArgs e)
     {
+        if(_manualEntry){Show("当前为手动粘贴模式，数据只保存在本机，不连接微信。");return;}
         var dialog=new Microsoft.UI.Xaml.Controls.ContentDialog{XamlRoot=Root.XamlRoot,Title="连接状态",Content=CaptureTitle.Text+"\n"+CaptureDetail.Text+"\n"+CaptureCounts.Text,CloseButtonText="关闭"};
         if(CaptureRetryButton.IsEnabled)dialog.PrimaryButtonText="重试连接";
         if(await dialog.ShowAsync()==Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary&&reception!=null)await reception.RetryAsync();
@@ -74,6 +75,7 @@ public sealed partial class MainWindow
     }
     private void RenderCompactConnection()
     {
+        if(_manualEntry){CompactReceptionText.Text="本地粘贴录入";CompactReceptionDot.Fill=new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255,0,134,93));return;}
         // A receiver PID is not proof of login. A confirmed account can also
         // have zero monitored groups, before any native receiver is started.
         bool confirmed=_store?.BoundAccount is not null&&_accountGrant();

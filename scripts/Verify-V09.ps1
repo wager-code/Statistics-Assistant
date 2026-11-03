@@ -26,7 +26,7 @@ try{
   if($LASTEXITCODE -ne 0){Get-Content -LiteralPath $verifyLog -Tail 25;throw ($verifyTest+' failed.')}
   $verifyResults.Add([pscustomobject]@{Test=$verifyTest;Success=$true;SyntheticOnly=$true});Write-Output ($verifyTest+' passed')
  }}
- $verifyModes=@('native-workflow','data-workflow','monitor','receive','general');if($IncludeAudit){$verifyModes+= 'audit-workflow'};if($IncludeAccounts){$verifyModes+='account-workflow'}
+ $verifyModes=@('native-workflow','data-workflow','monitor','receive','general','paste-workflow');if($IncludeAudit){$verifyModes+= 'audit-workflow'};if($IncludeAccounts){$verifyModes+='account-workflow'}
  foreach($verifyMode in $verifyModes){
   $verifyCase=Join-Path $verifyRun $verifyMode
   # Only reset this script's isolated fixture data. Never reuse real user data.

@@ -26,8 +26,9 @@ public sealed partial class MainWindow : Window
     private int _editorKind;
     private IReadOnlyList<MessageRecord> _shown = [];
 
-    public MainWindow(string? dataDirectory, string? startupError = null,bool enableLiveReceiver=true,string? accountDatabasePath=null,Func<bool>? accountGuard=null,AccountKey? accountKey=null,IWeChatProcessLocator? clientLocator=null)
+    public MainWindow(string? dataDirectory, string? startupError = null,bool enableLiveReceiver=true,string? accountDatabasePath=null,Func<bool>? accountGuard=null,AccountKey? accountKey=null,IWeChatProcessLocator? clientLocator=null,bool manualEntry=false)
     {
+        _manualEntry=manualEntry;
         _accountGrant=accountGuard??(()=>!enableLiveReceiver);
         _clientLocator=clientLocator??new WeChatProcessLocator();
         if (dataDirectory is not null)
@@ -53,8 +54,9 @@ public sealed partial class MainWindow : Window
         InitializeOverview();
         if (_store is not null) {MonitorPage.SetAccountGuard(_accountGrant);MonitorPage.Configure(_store); UpdateCounts(); RefreshRules(); ShowPage("overview"); }
         if (startupError is not null) Show(startupError, true);
-        InitializeAlerts();
+        if(!_manualEntry)InitializeAlerts();
         InitializeGroupReception(enableLiveReceiver&&accountDatabasePath!=null&&accountGuard!=null&&accountKey!=null);
+        if(_manualEntry)ConfigureManualEntry();
     }
     private MessageStore Store => _store ?? throw new InvalidOperationException("数据库未打开，请将完整程序文件夹放到可写目录后重启。");
     private MessageService Service => _service ?? throw new InvalidOperationException("识别服务未初始化。");
@@ -69,7 +71,7 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { Show(ex is ArgumentException or InvalidOperationException ? ex.Message : $"操作失败（0x{ex.HResult:X8}）；请检查数据目录权限或可用空间。", true); }
     }
     private bool _selectingPage;
-    private static string WorkspaceRoot(string page)=>page is "recognized" or "unknown" or "audit"?"messages":page is "parser" or "rules" or "data" or "alerts" or "receive" or "settings"?"settings":page=="input"?"overview":page;
+    private string WorkspaceRoot(string page)=>page is "recognized" or "unknown" or "audit"?"messages":page is "parser" or "rules" or "data" or "alerts" or "receive" or "settings"?"settings":page=="input"&&!_manualEntry?"overview":page;
     private void NavigationChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_initialized || _selectingPage || Navigation.SelectedItem is not ListBoxItem item) return;
@@ -121,7 +123,7 @@ public sealed partial class MainWindow : Window
         AuditPage.Visibility = _page == "audit" ? Visibility.Visible : Visibility.Collapsed;
         AlertPage.Visibility=_page=="alerts"?Visibility.Visible:Visibility.Collapsed;
         if(_page=="accounts"){PageTitle.Text="微信账号";return;}
-        if(_page=="parser"){PageTitle.Text="解析设置";if(_store!=null)ParserPage.Configure(Store);return;}
+        if(_page=="parser"){PageTitle.Text="解析设置";if(_store!=null)ParserPage.Configure(Store);ParserPage.UsePastedRules(_manualEntry);return;}
         if(_page=="alerts"){GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="设置";PageSubtitle.Text="按规则提醒，静音仍保留记录。";AlertPage.Refresh();return;}
         if (_page=="audit") { GlobalStatsStrip.Visibility=Visibility.Collapsed; PageTitle.Text="消息核对"; PageSubtitle.Text="区分机器识别、人工复核与报告状态，保留原始依据。"; if(_store is not null)AuditPage.Configure(Store,_overviewSnapshot?.Filter ?? new(OverviewTime.Day(OverviewTime.LocalNow.Date),"今天")); return; }
         if(_page=="monitors"){MonitorPage.RefreshSavedList();GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="监控名单";PageSubtitle.Text="仅接收已开启对象的新消息。";return;}
@@ -137,6 +139,7 @@ public sealed partial class MainWindow : Window
             "data" => "本机保存、手动导出、备份与清空。",
             _ => "输入原文，看看能否识别；确认后再保存。"
         };
+        if(_manualEntry&&_page=="input")PageTitle.Text="逐群粘贴核对";
         if (_page == "overview") _ = RefreshOverviewAsync();
         else Run(() => { UpdateCounts(); if (IsMessagePage) RefreshMessages(); if (_page == "rules") RefreshRules(); });
     }
@@ -156,7 +159,7 @@ public sealed partial class MainWindow : Window
         if (!_initialized || _demoLoading) return;
         UpdateInputState();
     }
-    private void InputContextChanged(object sender, TextChangedEventArgs e) { if (_initialized && !_demoLoading) UpdateInputState(); }
+    private void InputContextChanged(object sender, TextChangedEventArgs e) { if (_initialized && !_demoLoading){ if(_manualEntry)ManualGroupChanged();UpdateInputState();} }
     private void InputModeChanged(object sender, SelectionChangedEventArgs e) { if (_initialized && !_demoLoading) UpdateInputState(); }
     private string InputContext => JsonSerializer.Serialize(new { InputText.Text, Group = InputGroup.Text, Mode = InputMode.SelectedIndex, Origin = _inputOrigin });
     private void UpdateInputState()
@@ -165,6 +168,7 @@ public sealed partial class MainWindow : Window
         _inputOrigin = _syntheticText == InputText.Text ? MessageOrigin.Synthetic : MessageOrigin.ManualInput;
         InputSource.Text = _inputOrigin == MessageOrigin.Synthetic ? "来源：演示数据" : "来源：手动输入";
         if (_previewContext == InputContext) return;
+        _pasteDraft=null;
         PreviewCategory.Text = "输入已修改，等待重新识别";
         PreviewEvidence.Text = "结果尚未对应当前文本，请点击识别预览或识别并保存。";
         PreviewWarnings.Text = ""; PreviewItems.ItemsSource = null;
@@ -197,11 +201,15 @@ public sealed partial class MainWindow : Window
     { RecognitionMethod.NumberAndAmount => "号码与单项金额格式", RecognitionMethod.KeywordRule => "关键词规则", RecognitionMethod.HumanMemory => "同群同文人工经验", RecognitionMethod.Manual => "人工指定", _ => "未能识别" };
     private void PreviewClick(object sender, RoutedEventArgs e) => Run(() =>
     {
+        if(_manualEntry){PreviewPasteInput();return;}
         if (InputMode.SelectedIndex == 1) DisplayBatch(Service.PreviewLines(InputText.Text, InputGroup.Text, _inputOrigin));
         else DisplayPreview(Service.Preview(InputText.Text, InputGroup.Text, _inputOrigin));
         Show("预览完成，尚未保存。请逐项核对；无法识别的内容可以保存到未归类。");
     });
-    private void SubmitClick(object sender, RoutedEventArgs e) => Run(() =>
+    private async void SubmitClick(object sender, RoutedEventArgs e)
+    {
+      if(_manualEntry){await CommitPasteInputAsync();return;}
+      Run(() =>
     {
         if (InputMode.SelectedIndex == 1)
         {
@@ -217,6 +225,7 @@ public sealed partial class MainWindow : Window
         Show(result.Duplicate ? "相同群组、原文与来源的记录已存在，未重复保存；保留原有复核结果。可用“识别预览”测试当前规则。" :
             $"已保存到“{(result.Message.IsRecognized ? "已识别消息" : "未归类消息")}”。原文已保留。");
     });
+    }
     private void DemoClick(object sender, RoutedEventArgs e)
     {
         _demoLoading = true;

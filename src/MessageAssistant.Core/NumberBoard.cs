@@ -93,7 +93,7 @@ public static class NumberBoardPolicy
             : !message.Current.IsRecognized ? "未归类，未计入"
             : message.Current.Items.Length == 0 ? "无号码金额，未计入"
             : message.Current.Items.Length > NumberAmountParser.MaxItems || !NumberAmountParser.HasValidTargets(message.Current) ? "字段无效，未计入"
-            : message.ReviewStatus == ReviewStatus.Unreviewed && message.Current.Items.GroupBy(i => (i.Kind, int.Parse(i.Number, CultureInfo.InvariantCulture))).Any(g => g.Count() > 1)
+            : message.ReviewStatus == ReviewStatus.Unreviewed && message.Current.RuleVersion != PastedBetParser.Version && message.Current.Items.GroupBy(i => (i.Kind, int.Parse(i.Number, CultureInfo.InvariantCulture))).Any(g => g.Count() > 1)
                 ? "含重复号码，请确认后累计" : null;
     }
 }

@@ -12,7 +12,7 @@ public sealed partial class MainWindow
  private void RefreshOverviewConversations()
  {
   if(_store is null)return;syncingConversations=true;
-  try{var choices=new[]{new ConversationChoice("全部监控群","")}.Concat(Store.MonitorTargets().Where(x=>x.Kind==ConversationKind.Group).Select(x=>new ConversationChoice(x.Heading,x.TargetId))).ToArray();OverviewConversationBox.ItemsSource=choices;OverviewConversationBox.SelectedItem=choices.FirstOrDefault(x=>x.Id==OverviewGroupBox.Text)??choices[0];}
+  try{var choices=new[]{new ConversationChoice(_manualEntry?"全部录入群":"全部监控群","")}.Concat(_manualEntry?Store.ManualGroups().Select(x=>new ConversationChoice(x,ConversationFilter.ExactName(x))):Store.MonitorTargets().Where(x=>x.Kind==ConversationKind.Group).Select(x=>new ConversationChoice(x.Heading,x.TargetId))).ToArray();OverviewConversationBox.ItemsSource=choices;OverviewConversationBox.SelectedItem=choices.FirstOrDefault(x=>x.Id==OverviewGroupBox.Text)??choices[0];}
   finally{syncingConversations=false;}
  }
  private async void OverviewConversationChanged(object sender,SelectionChangedEventArgs e){if(!_initialized||syncingConversations||OverviewConversationBox.SelectedItem is not ConversationChoice choice)return;OverviewGroupBox.Text=choice.Id;await RefreshOverviewAsync();}

@@ -29,7 +29,7 @@ public sealed partial class MainWindow
     }
     private async Task LoadImportPreviewAsync(string extension,byte[] bytes)
     {
-        var rows=TextImport.Parse(extension,bytes);var preview=await Task.Run(()=>Service.PreviewImports(rows));
+        var rows=TextImport.Parse(extension,bytes);var preview=await Task.Run(()=>Service.PreviewImports(rows,_manualEntry));
         importRows=rows;ImportPreviewList.ItemsSource=rows.Take(30).Select((row,i)=>new BatchPreview(row.Row,row.Text,preview[i])).ToArray();
         ImportStatusText.Text=$"待导入{rows.Count}条 · 已识别{preview.Count(x=>x.IsRecognized)}条 · 未归类{preview.Count(x=>!x.IsRecognized)}条。预览前30条，确认后全量导入并去重。";
         CommitImportButton.IsEnabled=true;
@@ -58,7 +58,7 @@ public sealed partial class MainWindow
     private void CommitImportClick(object sender,RoutedEventArgs e)=>Run(()=>
     {
         if(importRows is null)throw new InvalidOperationException("请先选择文件并查看预览。");
-        var results=Service.Import(importRows);importRows=null;CommitImportButton.IsEnabled=false;
+        var results=Service.Import(importRows,_manualEntry);importRows=null;CommitImportButton.IsEnabled=false;
         ImportStatusText.Text=$"导入完成：新增{results.Count(x=>!x.Duplicate)}条，重复{results.Count(x=>x.Duplicate)}条；未归类消息同样保留。";
         UpdateCounts();Show(ImportStatusText.Text);
     });
@@ -71,9 +71,9 @@ public sealed partial class MainWindow
             await StopForDataRestoreAsync();
             string preserved;
             try{preserved=Store.RestoreBackup(file.Path,resumeConfiguredReception:captureEnabled);}
-            finally{ResumeAlerts();if(captureEnabled){Store.SaveAutoReceiveConfiguredGroups(true);_ = PollCaptureAsync();}}
+            finally{if(!_manualEntry)ResumeAlerts();if(captureEnabled){Store.SaveAutoReceiveConfiguredGroups(true);_ = PollCaptureAsync();}}
             MonitorPage.Configure(Store);ParserPage.Configure(Store);ParserPage.Reload();UpdateCounts();RefreshRules();_selectedId=null;_lastSavedId=null;ClearInspector();importRows=null;CommitImportButton.IsEnabled=false;ImportPreviewList.ItemsSource=null;
-            Show("恢复完成，正在自动连接已开启的群。恢复前的数据已保存到："+preserved);
+            Show((_manualEntry?"恢复完成，本地记录已载入。恢复前的数据已保存到：":"恢复完成，正在自动连接已开启的群。恢复前的数据已保存到：")+preserved);
         }
         catch(Exception ex){Show(ex is ArgumentException or InvalidOperationException or InvalidDataException?ex.Message:$"恢复未完成（0x{ex.HResult:X8}）；请保留原数据库和备份。",true);}
     }
@@ -90,7 +90,7 @@ public sealed partial class MainWindow
     }
     private async Task ShowImportDialogAsync(string fileName)
     {
-        if(importRows is null)return;var rows=importRows;var decisions=Service.PreviewImports(rows);var table=new StackPanel{Spacing=8};
+        if(importRows is null)return;var rows=importRows;var decisions=Service.PreviewImports(rows,_manualEntry);var table=new StackPanel{Spacing=8};
         foreach(var pair in rows.Zip(decisions).Take(30)){var row=new Grid{ColumnSpacing=12};row.ColumnDefinitions.Add(new(){Width=new GridLength(2,GridUnitType.Star)});row.ColumnDefinitions.Add(new());row.ColumnDefinitions.Add(new(){Width=new GridLength(80)});row.Children.Add(new TextBlock{Text=pair.First.Text,TextWrapping=TextWrapping.Wrap,MaxLines=2});var category=new TextBlock{Text=pair.Second.IsRecognized?MessageClassification.Market(pair.Second)+" · "+MessageClassification.Play(pair.Second):"待处理",TextWrapping=TextWrapping.Wrap};Grid.SetColumn(category,1);row.Children.Add(category);var amount=new TextBlock{Text=pair.Second.IsRecognized?NumberBoardCsv.Money(pair.Second.Items.Sum(x=>x.Amount))+"元":"—"};Grid.SetColumn(amount,2);row.Children.Add(amount);table.Children.Add(row);}
         var body=new StackPanel{Spacing=14,MinWidth=540};body.Children.Add(new TextBlock{Text=$"{fileName}\n共{rows.Count}条，来源：手动导入。",TextWrapping=TextWrapping.Wrap});body.Children.Add(new ScrollViewer{Content=table,MaxHeight=360});var status=new TextBlock{Text="确认后保存到本机；无法识别的内容仍保留。",TextWrapping=TextWrapping.Wrap};body.Children.Add(status);
         var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,Title="导入预览",Content=body,PrimaryButtonText=$"确认导入{rows.Count}条",CloseButtonText="取消"};dialog.PrimaryButtonClick+=(_,args)=>{CommitImportClick(this,new());if(importRows!=null){args.Cancel=true;status.Text=Notice.Message;}};

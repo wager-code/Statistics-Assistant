@@ -70,6 +70,7 @@ public sealed partial class MainWindow
     private async void BoardAddClick(object sender, RoutedEventArgs args) => await AddBoardMessageAsync();
     private async Task AddBoardMessageAsync()
     {
+        if(_manualEntry){SelectPage("input");return;}
         if (_boardAdding || string.IsNullOrWhiteSpace(BoardInput.Text)) return;
         _boardAdding = true; UpdateBoardInputState();
         try

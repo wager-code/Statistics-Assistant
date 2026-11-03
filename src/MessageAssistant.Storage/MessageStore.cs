@@ -131,7 +131,7 @@ public sealed partial class MessageStore : IGroupDirectoryData
             SELECT Payload FROM Messages WHERE
              ($kind=-1 OR ($kind=1 AND Category IS NOT NULL) OR ($kind=0 AND Category IS NULL))
              AND ($q='' OR instr(lower(Body),lower($q))>0 OR instr(lower(coalesce(Category,'')),lower($q))>0)
-             AND ($group='' OR instr(lower(GroupName),lower($group))>0 OR json_extract(Messages.Payload,'$.NativeIdentity.RoomId')=$group)
+             AND ($group='' OR (substr($group,1,11)='group-name:' AND GroupName=substr($group,12)) OR (substr($group,1,11)<>'group-name:' AND (instr(lower(GroupName),lower($group))>0 OR json_extract(Messages.Payload,'$.NativeIdentity.RoomId')=$group)))
              AND {TimeFilterSql}
              AND ($pendingOnly=0 OR (ReviewStatus='Unreviewed' AND Category IS NOT NULL))
              ORDER BY CreatedAt DESC,Id DESC LIMIT $limit;
