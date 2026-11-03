@@ -13,13 +13,13 @@ public sealed partial class MainWindow
  {
   foreach(var item in Navigation.Items.OfType<ListBoxItem>())
   {string? route=item.Tag?.ToString();item.Visibility=route is "overview" or "messages" or "settings"?Visibility.Visible:Visibility.Collapsed;}
-  foreach(var button in new FrameworkElement[]{AlertSettingsTab,RuleSettingsTab,ReceiveSettingsTab,PlayFlat,PlayTail})button.Visibility=Visibility.Collapsed;
+  foreach(var button in new FrameworkElement[]{RuleSettingsTab,PlayFlat,PlayTail})button.Visibility=Visibility.Collapsed;
   MarketMacau.Content=MarketMacau.Tag="新澳门";MarketNewMacau.Content=MarketNewMacau.Tag="香港";
   ReviewMarketBox.Items.Clear();foreach(string name in new[]{"全部彩种","新澳门","香港","待确认"})ReviewMarketBox.Items.Add(new ComboBoxItem{Content=name,Tag=name=="全部彩种"?"":name});
   if(Store.Query(limit:-1).Any(x=>x.ClassificationMarket=="澳门"))ReviewMarketBox.Items.Add(new ComboBoxItem{Content="澳门（历史）",Tag="澳门"});ReviewMarketBox.SelectedIndex=0;
   OverviewGroupBox.MaxLength=256;GroupSearchBox.MaxLength=256;
   InputMode.SelectedIndex=1;SavedPasteGroups.ItemsSource=Store.ManualGroups();
-  Store.SaveAutoReceiveConfiguredGroups(false);SelectPage("overview");RenderCompactConnection();
+  Store.SaveAutoReceiveConfiguredGroups(false);SelectPage("overview");CompactReceptionText.Text="本地粘贴录入";
  }
  private void ManualGroupChanged()
  {
@@ -71,7 +71,7 @@ public sealed partial class MainWindow
  }
  internal async Task<object> RunPasteWorkflowSmokeAsync(string directory)
  {
-  if(!_manualEntry||captureEnabled||_manualDashboard is null)throw new InvalidOperationException("Manual dashboard required");
+  if(!_manualEntry||_manualDashboard is null)throw new InvalidOperationException("Manual dashboard required");
   await Task.Delay(400);
   async Task SessionDialog(bool rename,string name,string capture)
   {
@@ -109,6 +109,9 @@ public sealed partial class MainWindow
   SelectPage("messages");RefreshMessages();ReviewPlayBox.SelectedIndex=2;await Task.Delay(250);if(_shown.Count!=2||_shown.Any(x=>x.ClassificationPlay!="平码"))throw new Exception("Message play filter failed");await CaptureRootAsync(directory,"paste-records.png");
   ReviewPlayBox.SelectedIndex=0;ReviewMarketBox.SelectedItem=ReviewMarketBox.Items.OfType<ComboBoxItem>().Single(x=>x.Tag?.ToString()=="香港");await Task.Delay(200);if(_shown.Count!=1||_shown[0].ClassificationMarket!="香港")throw new Exception("Hong Kong message filter failed");await CaptureRootAsync(directory,"market-records.png");
   SelectPage("parser");ParserPage.AssertCurrentMarkets();await Task.Delay(200);await CaptureRootAsync(directory,"market-settings.png");
-  return new{Success=true,SyntheticOnly=true,NoWeChat=true,InputAndOverviewTogether=true,RightSessionList=true,CreateAndRenameDialogsApplied=true,PreviewReadOnly=true,DoubleClickIdempotent=true,SessionSwitchClearsDraft=true,RenamePreservesAmount=true,SessionIsolation=true,PlainSpecialFilters=true,MessagePlayFilter=true,CurrentMarkets=true,DefaultNewMacau=true,HongKongAmount=12,HongKongAliasSettings=true,Saved=7,SessionAAmount=112,PlainAmount=35,SpecialAmount=65};
+  string backup=Path.Combine(directory,"manual-backup.db");Store.Backup(backup);
+  long beforeRestore=Store.Stats().Total;var prior=Store.RestoreBackup(backup,resumeConfiguredReception:false);
+  if(Store.Stats().Total!=beforeRestore||!File.Exists(prior)||Store.AutoReceiveConfiguredGroups())throw new Exception("Manual backup restore failed");
+  return new{Success=true,SyntheticOnly=true,BackupRestore=true,NoWeChat=true,InputAndOverviewTogether=true,RightSessionList=true,CreateAndRenameDialogsApplied=true,PreviewReadOnly=true,DoubleClickIdempotent=true,SessionSwitchClearsDraft=true,RenamePreservesAmount=true,SessionIsolation=true,PlainSpecialFilters=true,MessagePlayFilter=true,CurrentMarkets=true,DefaultNewMacau=true,HongKongAmount=12,HongKongAliasSettings=true,Saved=7,SessionAAmount=112,PlainAmount=35,SpecialAmount=65};
  }
 }

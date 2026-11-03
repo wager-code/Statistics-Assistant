@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using MessageAssistant.Core;
 using MessageAssistant.Storage;
-using MessageAssistant.Receiving;
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage;
@@ -14,8 +14,6 @@ public sealed partial class MainWindow : Window
 {
     private readonly MessageStore? _store;
     private readonly MessageService? _service;
-    private readonly Func<bool> _accountGrant;
-    private readonly IWeChatProcessLocator _clientLocator;
     private bool _initialized, _demoLoading;
     private MessageOrigin _inputOrigin = MessageOrigin.ManualInput;
     private string _page = "overview";
@@ -26,37 +24,30 @@ public sealed partial class MainWindow : Window
     private int _editorKind;
     private IReadOnlyList<MessageRecord> _shown = [];
 
-    public MainWindow(string? dataDirectory, string? startupError = null,bool enableLiveReceiver=true,string? accountDatabasePath=null,Func<bool>? accountGuard=null,AccountKey? accountKey=null,IWeChatProcessLocator? clientLocator=null,bool manualEntry=false)
+    public MainWindow(string? dataDirectory, string? startupError = null)
     {
-        _manualEntry=manualEntry;
-        _accountGrant=accountGuard??(()=>!enableLiveReceiver);
-        _clientLocator=clientLocator??new WeChatProcessLocator();
+        _manualEntry=true;
         if (dataDirectory is not null)
         {
-            string database=accountDatabasePath??Path.Combine(dataDirectory,"messages.db");
+            string database=Path.Combine(dataDirectory,"messages.db");
             if(!string.Equals(Path.GetDirectoryName(Path.GetFullPath(database)),Path.GetFullPath(dataDirectory).TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("账号数据库必须位于当前数据目录。");
-            _store = new MessageStore(database,accountKey);
+            _store = new MessageStore(database);
             _service = new MessageService(_store);
         }
         InitializeComponent();
-        MonitorPage.SetClientLocator(_clientLocator);
         Title = "统计助手";
-        Closed += (_,_) => {messageFilterTimer.Stop();ReceivePage.Shutdown();MonitorPage.Shutdown();AuditPage.Shutdown();};
         AuditPage.Changed += () => { UpdateCounts(); };
         AuditPage.OpenRecord += (message,filter) => OpenOverviewRecords("all",filter,message);
         AuditPage.ExportRequested += (snapshot,extension) => _ = ExportAuditAsync(snapshot,extension);
-        MonitorPage.DiagnosticsRequested += () => SelectPage("receive");
-        MonitorPage.OpenRecords += target=>OpenOverviewRecords("all",new(null,"会话："+target.Heading,target.TargetId));
         Root.Loaded+=SetInitialWindowBounds;
+        Closed += (_,_) => {messageFilterTimer.Stop();AuditPage.Shutdown();};
         _initialized = true;
         DispatcherQueue.TryEnqueue(ApplyAdaptiveLayout);
         DatabasePathText.Text = "当前数据库：" + (_store?.DatabasePath ?? "无法打开");
         InitializeOverview();
-        if (_store is not null) {MonitorPage.SetAccountGuard(_accountGrant);MonitorPage.Configure(_store); UpdateCounts(); RefreshRules(); ShowPage("overview"); }
+        if (_store is not null) {UpdateCounts(); RefreshRules(); ShowPage("overview");}
         if (startupError is not null) Show(startupError, true);
-        if(!_manualEntry)InitializeAlerts();
-        InitializeGroupReception(enableLiveReceiver&&accountDatabasePath!=null&&accountGuard!=null&&accountKey!=null);
-        if(_manualEntry)ConfigureManualEntry();
+        if(_store is not null)ConfigureManualEntry();
     }
     private MessageStore Store => _store ?? throw new InvalidOperationException("数据库未打开，请将完整程序文件夹放到可写目录后重启。");
     private MessageService Service => _service ?? throw new InvalidOperationException("识别服务未初始化。");
@@ -83,6 +74,7 @@ public sealed partial class MainWindow : Window
     }
     private void SelectPage(string page)
     {
+        if(page is "accounts" or "monitors" or "receive" or "alerts")throw new InvalidOperationException("此版本仅支持手动粘贴录入。");
         if(_manualEntry&&page=="input")page="overview";
         page=page=="settings"?"parser":page;
         string root=WorkspaceRoot(page);
@@ -97,15 +89,15 @@ public sealed partial class MainWindow : Window
         if (_page != page) Notice.IsOpen = false;
         _page = page=="settings"?"parser":page;
         MessageWorkspace.Visibility=IsMessagePage||_page=="audit"?Visibility.Visible:Visibility.Collapsed;
-        SettingsWorkspace.Visibility=_page is "parser" or "alerts" or "rules" or "data" or "receive"?Visibility.Visible:Visibility.Collapsed;
-        SettingsNavigationMenu.Visibility=_page is "parser" or "alerts" or "rules" or "data" or "receive"?Visibility.Visible:Visibility.Collapsed;
+        SettingsWorkspace.Visibility=_page is "parser" or "rules" or "data"?Visibility.Visible:Visibility.Collapsed;
+        SettingsNavigationMenu.Visibility=_page is "parser" or "rules" or "data"?Visibility.Visible:Visibility.Collapsed;
         ParserPage.Visibility=_page=="parser"?Visibility.Visible:Visibility.Collapsed;ParserSettingsTab.IsChecked=_page=="parser";
         AllMessagesTab.IsChecked=_page=="messages";RecognizedMessagesTab.IsChecked=_page=="recognized";UnknownMessagesTab.IsChecked=_page=="unknown";AuditMessagesTab.IsChecked=_page=="audit";
-        AlertSettingsTab.IsChecked=_page=="alerts";DataSettingsTab.IsChecked=_page=="data";RuleSettingsTab.IsChecked=_page=="rules";ReceiveSettingsTab.IsChecked=_page=="receive";
+        DataSettingsTab.IsChecked=_page=="data";RuleSettingsTab.IsChecked=_page=="rules";
         OverviewPage.Visibility = _page == "overview" ? Visibility.Visible : Visibility.Collapsed;
         if(_manualDashboard!=null)_manualDashboard.Visibility=_page=="overview"?Visibility.Visible:Visibility.Collapsed;
         GlobalStatsStrip.Visibility = Visibility.Collapsed;
-        MessageCounts.Visibility=Visibility.Collapsed;CaptureCounts.Visibility=IsMessagePage?Visibility.Collapsed:Visibility.Visible;
+        MessageCounts.Visibility=Visibility.Collapsed;
         PageSubtitle.Visibility=_page=="monitors"?Visibility.Visible:Visibility.Collapsed;
         SidebarBrand.Visibility=Visibility.Visible;
         MainContentRegion.Background=new Microsoft.UI.Xaml.Media.SolidColorBrush(IsMessagePage?Microsoft.UI.Colors.White:Microsoft.UI.ColorHelper.FromArgb(255,245,247,246));
@@ -120,17 +112,9 @@ public sealed partial class MainWindow : Window
         ReviewPage.Visibility = IsMessagePage ? Visibility.Visible : Visibility.Collapsed;
         RulesPage.Visibility = _page == "rules" ? Visibility.Visible : Visibility.Collapsed;
         DataPage.Visibility = _page == "data" ? Visibility.Visible : Visibility.Collapsed;
-        ReceivePage.Visibility = _page == "receive" ? Visibility.Visible : Visibility.Collapsed;
-        MonitorPage.Visibility = _page == "monitors" ? Visibility.Visible : Visibility.Collapsed;
-        WeChatAccountsPage.Visibility=_page=="accounts"?Visibility.Visible:Visibility.Collapsed;
         AuditPage.Visibility = _page == "audit" ? Visibility.Visible : Visibility.Collapsed;
-        AlertPage.Visibility=_page=="alerts"?Visibility.Visible:Visibility.Collapsed;
-        if(_page=="accounts"){PageTitle.Text="微信账号";return;}
         if(_page=="parser"){PageTitle.Text="解析设置";if(_store!=null)ParserPage.Configure(Store);ParserPage.UsePastedRules(_manualEntry);return;}
-        if(_page=="alerts"){GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="设置";PageSubtitle.Text="按规则提醒，静音仍保留记录。";AlertPage.Refresh();return;}
         if (_page=="audit") { GlobalStatsStrip.Visibility=Visibility.Collapsed; PageTitle.Text="消息核对"; PageSubtitle.Text="区分机器识别、人工复核与报告状态，保留原始依据。"; if(_store is not null)AuditPage.Configure(Store,_overviewSnapshot?.Filter ?? new(OverviewTime.Day(OverviewTime.LocalNow.Date),"今天")); return; }
-        if(_page=="monitors"){MonitorPage.RefreshSavedList();GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="监控名单";PageSubtitle.Text="仅接收已开启对象的新消息。";return;}
-        if (_page=="receive") { GlobalStatsStrip.Visibility=Visibility.Collapsed;PageTitle.Text="高级接收诊断";PageSubtitle.Text="实验和故障排查工具，日常接收无需操作。";return; }
         PageTitle.Text = _page switch { "overview" => "统计总览", "messages" => "消息记录", "recognized" => "消息记录", "unknown" => "消息记录", "rules" => "分类规则", "data" => "本地数据", _ => "输入识别" };
         PageSubtitle.Text = _page switch
         {
@@ -336,15 +320,15 @@ public sealed partial class MainWindow : Window
     {
         if (RuleList.SelectedItem is not KeywordRule rule) return;
         _ruleId = rule.Id; RuleName.Text = rule.Name; RuleCategory.Text = rule.Category;
-        RuleTerms.Text = string.Join("\n", rule.Keywords); RuleGroup.Text = rule.GroupScope ?? ""; RuleEnabled.IsChecked = rule.Enabled;RuleAlert.IsChecked=rule.AlertEnabled;
+        RuleTerms.Text = string.Join("\n", rule.Keywords); RuleGroup.Text = rule.GroupScope ?? ""; RuleEnabled.IsChecked = rule.Enabled;
     }
     private void NewRuleClick(object sender, RoutedEventArgs e)
-    { _ruleId = null; RuleList.SelectedItem = null; RuleName.Text = RuleCategory.Text = RuleTerms.Text = RuleGroup.Text = ""; RuleEnabled.IsChecked = true;RuleAlert.IsChecked=false; }
+    { _ruleId = null; RuleList.SelectedItem = null; RuleName.Text = RuleCategory.Text = RuleTerms.Text = RuleGroup.Text = ""; RuleEnabled.IsChecked = true; }
     private void SaveRuleClick(object sender, RoutedEventArgs e) => Run(() =>
     {
         var terms = RuleTerms.Text.Split([',', '，', '\n', '\r', ';', '；'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToArray();
         var rule = new KeywordRule(_ruleId ?? Guid.NewGuid().ToString("N"), RuleName.Text.Trim(), RuleCategory.Text.Trim(), terms,
-            string.IsNullOrWhiteSpace(RuleGroup.Text) ? null : RuleGroup.Text.Trim(), RuleEnabled.IsChecked == true){AlertEnabled=RuleAlert.IsChecked==true};
+            string.IsNullOrWhiteSpace(RuleGroup.Text) ? null : RuleGroup.Text.Trim(), RuleEnabled.IsChecked == true){AlertEnabled=false};
         Store.SaveRule(rule); _ruleId = rule.Id; RefreshRules(); Show("规则已保存。历史消息不会自动改写；可选择未复核消息重新识别。");
     });
     private async void DeleteRuleClick(object sender, RoutedEventArgs e)
@@ -393,59 +377,5 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { Show("清空失败：0x" + ex.HResult.ToString("X8"), true); }
     }
 
-    // Explicit CLI-only integration harness. Uses the same input/preview/save/review handlers as the UI.
-    // Writes only to a new --smoke-dir; never opens the user's normal database.
-    public object RunWorkflowSmoke()
-    {
-        SelectPage("input");
-        void Check(bool valid, string why) { if (!valid) throw new InvalidOperationException("Workflow smoke: " + why); }
-        _demoLoading = true; InputGroup.Text = "SYNTHETIC UI WORKFLOW"; InputText.Text = "01.02.03.各\n310";
-        _demoLoading = false; _inputOrigin = MessageOrigin.Synthetic;
-        _syntheticText = InputText.Text;
-        PreviewClick(this, new RoutedEventArgs());
-        Check(PreviewCategory.Text == "号码与单项金额 · 澳门", "preview category and default Macau");
-        Check(((IEnumerable<NumberAmount>)PreviewItems.ItemsSource).All(i => i.Amount == 310m), "310 preserved");
-        SubmitClick(this, new RoutedEventArgs());
-        Check(Store.Stats().Recognized == 1 && Store.Stats().PendingReview == 1, "saved recognized");
-        OpenLastClick(this, new RoutedEventArgs());
-        Check(DetailRaw.Text == InputText.Text && DetailItems.ItemsSource is NumberAmount[] { Length: 3 }, "detail comparison");
-        ConfirmClick(this, new RoutedEventArgs());
-        Check(Store.Find(_lastSavedId!)!.ReviewStatus == ReviewStatus.Confirmed, "confirmed");
-        CorrectionAmount.Text = "30"; RememberCheck.IsChecked = true;
-        var beforeInvalidConfirm = Store.Find(_lastSavedId!)!.Revision;
-        ConfirmClick(this, new RoutedEventArgs());
-        Check(Store.Find(_lastSavedId!)!.Revision == beforeInvalidConfirm && Notice.Severity == InfoBarSeverity.Error, "edited fields cannot be silently confirmed");
-        CorrectClick(this, new RoutedEventArgs());
-        var corrected = Store.Find(_lastSavedId!)!;
-        Check(corrected.Current.Items.All(i => i.Amount == 30m) && corrected.Automatic.Items.All(i => i.Amount == 310m), "correction preserves original automatic");
-        Check(Store.Memories().Count == 1, "explicit experience");
-        UndoClick(this, new RoutedEventArgs());
-        Check(Store.Find(_lastSavedId!)!.Current.Items.All(i => i.Amount == 310m) && Store.Memories().Count == 0, "undo removes experience");
-        ReturnClick(this, new RoutedEventArgs());
-        Check(_page == "unknown" && Store.Stats().Unclassified == 1, "returned queue");
-        _demoLoading = true; InputText.Text = "SYNTHETIC unsupported wording"; _demoLoading = false;
-        _syntheticText = InputText.Text;
-        SubmitClick(this, new RoutedEventArgs());
-        Check(Store.Stats().Total == 2 && Store.Stats().Unclassified == 2, "unclassified preserved");
-        SelectPage("input");
-        _demoLoading = true; InputMode.SelectedIndex = 1;
-        InputText.Text = "01/10\n02号买十米\nSYNTHETIC unknown batch";
-        _syntheticText = InputText.Text; _demoLoading = false; _inputOrigin = MessageOrigin.Synthetic;
-        PreviewClick(this, new RoutedEventArgs());
-        Check(BatchResultList.ItemsSource is IReadOnlyList<BatchPreview> { Count: 3 }, "batch preview");
-        SubmitClick(this, new RoutedEventArgs());
-        Check(Store.Stats().Total == 5 && Store.Stats().Recognized == 2 && Store.Stats().Unclassified == 3, "batch save queues");
-        _demoLoading = true; InputMode.SelectedIndex = 0; InputText.Text = "平特1-2尾各500";
-        _syntheticText = InputText.Text; _demoLoading = false; _inputOrigin = MessageOrigin.Synthetic;
-        SubmitClick(this, new RoutedEventArgs()); OpenLastClick(this, new RoutedEventArgs());
-        Check(CorrectionKind.SelectedIndex == 1, "tail kind editor");
-        CorrectionAmount.Text = "600"; CorrectClick(this, new RoutedEventArgs());
-        Check(Store.Find(_lastSavedId!)!.Current.Items.All(i => i.Kind == TargetKind.TailGroup && i.Amount == 600), "tail review correction");
-        UndoClick(this, new RoutedEventArgs());
-        Check(Store.Find(_lastSavedId!)!.Current.Items.All(i => i.Kind == TargetKind.TailGroup && i.Amount == 500), "tail undo");
-        return new { Success = true, SyntheticOnly = true, Preview = true, Save = true, RecognizedQueue = true,
-            OriginalComparison = true, Confirm = true, UnsavedEditConfirmationPrevented = true, Correct = true, Undo = true, UnclassifiedQueue = true,
-            BatchPreviewAndSave = true, TailGroupReviewAndUndo = true,
-            AggregateAmountCalculated = false, WindowsNotificationAccess = false, Note = "In-process UI workflow; not screenshot or external interaction verification.", Database = Store.DatabasePath };
-    }
+
 }

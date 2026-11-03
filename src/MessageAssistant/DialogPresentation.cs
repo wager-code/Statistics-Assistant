@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml.Controls;
 namespace MessageAssistant;
-// The capture hook is assigned only by the isolated --reference-ui-smoke-dir run.
+// The capture hook is assigned only by the isolated --paste-workflow-smoke-dir run.
 internal static class DialogPresentation
 {
  internal static Func<ContentDialog,Task>? Capture { get; set; }

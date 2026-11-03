@@ -14,11 +14,11 @@ public sealed partial class MainWindow
             var filter=_overviewSnapshot?.Filter??throw new InvalidOperationException("请先应用有效的统计范围。");
             var result=await Task.Run(()=>Store.SaveReconciliation(filter));
             if(!_overviewClosed)Show(result.Existing?"同范围数据没有变化，保留已有对账快照。":"对账快照已保存在本机；后续消息和纠正不会改写它，可从更多菜单查看和导出。");
-        }catch(Exception ex){if(!_overviewClosed)Show("保存对账快照失败："+MessageAssistant.Receiving.MonitoringError.Describe(ex),true);}
+        }catch(Exception ex){if(!_overviewClosed)Show("保存对账快照失败："+"操作失败（0x"+ex.HResult.ToString("X8")+"）",true);}
     }
     private async Task<object> RunReconciliationSmokeAsync(string directory)
     {
-        if(captureEnabled||Store.Reconciliations().Count!=0)throw new InvalidOperationException("Fresh synthetic reconciliation workspace required");
+        if(Store.Reconciliations().Count!=0)throw new InvalidOperationException("Fresh synthetic reconciliation workspace required");
         await SaveCurrentReconciliationAsync();var saved=Store.Reconciliations().Single();
         if(!Store.ReconciliationMatchesCurrent(saved))throw new InvalidOperationException("Reconciliation UI saved wrong scope");
         await SaveCurrentReconciliationAsync();if(Store.Reconciliations().Count!=1)throw new InvalidOperationException("Unchanged report duplicated");
@@ -31,7 +31,7 @@ public sealed partial class MainWindow
     }
     private async void OpenReconciliationsClick(object sender,RoutedEventArgs e)
     {
-        try{await ShowReconciliationsAsync();}catch(Exception ex){Show("读取对账快照失败："+MessageAssistant.Receiving.MonitoringError.Describe(ex),true);}
+        try{await ShowReconciliationsAsync();}catch(Exception ex){Show("读取对账快照失败："+"操作失败（0x"+ex.HResult.ToString("X8")+"）",true);}
     }
     private async Task ShowReconciliationsAsync()
     {
@@ -43,7 +43,7 @@ public sealed partial class MainWindow
         ReconciliationSnapshot Selected()=>rows[Math.Max(0,list.SelectedIndex)];
         void Refresh(){var value=Selected();detail.Text=$"号码 {NumberBoardCsv.Money(value.NumberAmount)}元 · 尾组 {NumberBoardCsv.Money(value.TailAmount)}元 · 计入 {value.Included}条 · 未计入 {value.Excluded}条\n"+(value.Filter.Window is null?"全部时间":OverviewTime.Describe(value.Filter.Window))+"\n固定汇总不随原消息修改或范围删除重算；不含原文副本。清空全部数据会删除快照。";compareResult.Text="";}
         list.SelectionChanged+=(_,_)=>Refresh();Refresh();
-        compare.Click+=async(_,_)=>{var selected=Selected();compare.IsEnabled=false;try{bool same=await Task.Run(()=>Store.ReconciliationMatchesCurrent(selected));if(Selected().Id==selected.Id)compareResult.Text=same?"与当前记录及修订一致。":"当前记录、修订或汇总已变化；保存的快照保持原值。";}catch(Exception ex){compareResult.Text=MessageAssistant.Receiving.MonitoringError.Describe(ex);}finally{compare.IsEnabled=true;}};
+        compare.Click+=async(_,_)=>{var selected=Selected();compare.IsEnabled=false;try{bool same=await Task.Run(()=>Store.ReconciliationMatchesCurrent(selected));if(Selected().Id==selected.Id)compareResult.Text=same?"与当前记录及修订一致。":"当前记录、修订或汇总已变化；保存的快照保持原值。";}catch(Exception ex){compareResult.Text="操作失败（0x"+ex.HResult.ToString("X8")+"）";}finally{compare.IsEnabled=true;}};
         var panel=new StackPanel{Spacing=14,Width=620};panel.Children.Add(list);panel.Children.Add(detail);panel.Children.Add(compare);panel.Children.Add(compareResult);
         var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,Title="本地对账快照",Content=panel,PrimaryButtonText="导出快照 Excel",SecondaryButtonText="删除此快照",CloseButtonText="关闭"};
         var answer=await DialogPresentation.ShowAsync(dialog);var chosen=Selected();

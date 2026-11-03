@@ -1,6 +1,0 @@
-LIBRARY NativeGroupDiscovery
-EXPORTS
- GroupState DATA
- GroupStart
- GroupStop
- GroupAttachSynthetic

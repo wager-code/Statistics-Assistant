@@ -276,28 +276,12 @@
         <TextBlock Text="消息记录" FontSize="15" />
        </StackPanel>
       </ListBoxItem>
-      <ListBoxItem Tag="accounts" Style="{StaticResource ReferenceNavigationItem}">
-       <StackPanel Orientation="Horizontal" Spacing="13">
-        <SymbolIcon Symbol="Contact" Width="18" />
-        <TextBlock Text="微信账号" FontSize="15" />
-       </StackPanel>
-      </ListBoxItem>
-      <ListBoxItem Tag="monitors" Style="{StaticResource ReferenceNavigationItem}">
-       <StackPanel Orientation="Horizontal" Spacing="13">
-        <SymbolIcon Symbol="People" Width="18" />
-        <TextBlock Text="监控名单" FontSize="15" />
-       </StackPanel>
-      </ListBoxItem>
+
+
       <ListBoxItem Tag="input" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
        <StackPanel Orientation="Horizontal" Spacing="13">
         <SymbolIcon Symbol="Edit" Width="18" />
         <TextBlock Text="粘贴录入" FontSize="15" />
-       </StackPanel>
-      </ListBoxItem>
-      <ListBoxItem Tag="receive" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
-       <StackPanel Orientation="Horizontal" Spacing="13">
-        <SymbolIcon Symbol="Sync" Width="18" />
-        <TextBlock Text="高级诊断" FontSize="16" />
        </StackPanel>
       </ListBoxItem>
       <ListBoxItem Tag="recognized" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
@@ -318,12 +302,7 @@
         <TextBlock Text="分类规则" FontSize="16" />
        </StackPanel>
       </ListBoxItem>
-      <ListBoxItem Tag="alerts" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
-       <StackPanel Orientation="Horizontal" Spacing="13">
-        <FontIcon Glyph="" Width="18" />
-        <TextBlock Text="设置与提醒" FontSize="16" />
-       </StackPanel>
-      </ListBoxItem>
+
       <ListBoxItem Tag="data" Visibility="Collapsed" Style="{StaticResource ReferenceNavigationItem}">
        <StackPanel Orientation="Horizontal" Spacing="13">
         <SymbolIcon Symbol="Save" Width="18" />
@@ -379,36 +358,21 @@
         <DropDownButton.Flyout>
          <MenuFlyout>
           <MenuFlyoutItem Text="解析设置" Tag="parser" Click="WorkspaceRouteClick" />
-          <MenuFlyoutItem Text="提醒与启动" Tag="alerts" Click="WorkspaceRouteClick" />
           <MenuFlyoutItem Text="本地数据与备份" Tag="data" Click="WorkspaceRouteClick" />
           <MenuFlyoutItem Text="关键词分类规则" Tag="rules" Click="WorkspaceRouteClick" />
-          <MenuFlyoutItem Text="高级诊断" Tag="receive" Click="WorkspaceRouteClick" />
          </MenuFlyout>
         </DropDownButton.Flyout>
        </DropDownButton>
-       <Button x:Name="CompactReceptionButton" Click="CompactReceptionClick" Padding="8,4" Background="Transparent" BorderThickness="0" VerticalAlignment="Top">
+       <Button x:Name="CompactReceptionButton"  Padding="8,4" Background="Transparent" BorderThickness="0" VerticalAlignment="Top">
         <StackPanel Orientation="Horizontal" Spacing="8">
          <Ellipse x:Name="CompactReceptionDot" Width="8" Height="8" Fill="#8A949E" />
-         <TextBlock x:Name="CompactReceptionText" Text="等待连接" FontSize="13" />
+         <TextBlock x:Name="CompactReceptionText" Text="本地粘贴录入" FontSize="13" />
         </StackPanel>
        </Button>
       </StackPanel>
      </Grid>
      <StackPanel Grid.Row="1" Spacing="10" x:Name="ConnectionDetails" Visibility="Collapsed">
-      <Border Background="White" BorderBrush="#E4EBE6" BorderThickness="1" CornerRadius="12" Padding="16,12">
-       <Grid ColumnSpacing="14">
-        <Grid.ColumnDefinitions>
-         <ColumnDefinition />
-         <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <StackPanel Spacing="4">
-         <TextBlock x:Name="CaptureTitle" Text="等待接收状态" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
-         <TextBlock x:Name="CaptureDetail" TextWrapping="Wrap" FontSize="12" Foreground="#52665B" />
-         <TextBlock x:Name="CaptureCounts" TextWrapping="Wrap" FontSize="12" Foreground="#52665B" />
-        </StackPanel>
-        <Button x:Name="CaptureRetryButton" Grid.Column="1" Content="重试连接" Click="RetryCaptureClick" IsEnabled="False" VerticalAlignment="Center" />
-       </Grid>
-      </Border>
+
       <Border x:Name="GlobalStatsStrip" Background="#FFFFFF" BorderBrush="#E4EBE6" BorderThickness="1" CornerRadius="12" Padding="18,12">
        <Grid ColumnSpacing="22">
         <Grid.ColumnDefinitions>
@@ -451,7 +415,7 @@
          <ToggleButton x:Name="MarketPending" Content="待确认" Tag="待确认" Click="MarketClick" Style="{StaticResource ReferenceSegment}" MinWidth="96" MinHeight="32" />
         </StackPanel>
         <Button x:Name="OverviewDateButton" Grid.Column="1" Content="今天" Click="DateRangeClick" HorizontalAlignment="Stretch" MinHeight="32" />
-        <ComboBox x:Name="OverviewConversationBox" Grid.Column="2" PlaceholderText="全部监控群" SelectionChanged="OverviewConversationChanged" HorizontalAlignment="Stretch" MinHeight="32" />
+        <ComboBox x:Name="OverviewConversationBox" Grid.Column="2" PlaceholderText="全部会话" SelectionChanged="OverviewConversationChanged" HorizontalAlignment="Stretch" MinHeight="32" />
         <Button x:Name="AmountExportButton" Content="导出 Excel" Click="AmountReportClick" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" Grid.Column="3" Width="138" />
        </Grid>
        <StackPanel Orientation="Horizontal">
@@ -1173,10 +1137,8 @@
       </Grid.RowDefinitions>
       <StackPanel Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
        <ToggleButton x:Name="ParserSettingsTab" Content="解析设置" Tag="parser" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" />
-       <ToggleButton x:Name="AlertSettingsTab" Content="提醒与启动" Tag="alerts" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" />
        <ToggleButton x:Name="DataSettingsTab" Content="导入与备份" Tag="data" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" />
        <ToggleButton x:Name="RuleSettingsTab" Content="关键词规则" Tag="rules" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" Visibility="Collapsed" />
-       <ToggleButton x:Name="ReceiveSettingsTab" Content="高级诊断" Tag="receive" Click="WorkspaceRouteClick" Style="{StaticResource ReferenceTab}" Visibility="Collapsed" />
       </StackPanel>
       <ScrollViewer x:Name="RulesPage" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
        <Grid ColumnSpacing="18">
@@ -1206,7 +1168,6 @@
           <TextBox x:Name="RuleTerms" Header="关键词（逗号或换行分隔，任一命中）" AcceptsReturn="True" TextWrapping="Wrap" Height="100" MaxLength="3000" />
           <TextBox x:Name="RuleGroup" Header="适用群名称或群ID（留空为全部）" MaxLength="255" />
           <CheckBox x:Name="RuleEnabled" Content="启用这条规则" IsChecked="True" />
-          <CheckBox x:Name="RuleAlert" Content="命中时桌面提醒（仅新接收消息）" />
           <StackPanel Orientation="Horizontal" Spacing="9">
            <Button Content="保存规则" Click="SaveRuleClick" Style="{StaticResource AccentButtonStyle}" />
            <Button Content="删除规则" Click="DeleteRuleClick" />
@@ -1264,53 +1225,9 @@
         </StackPanel>
        </StackPanel>
       </ScrollViewer>
-      <local:ReceiveWorkspace x:Name="ReceivePage" Grid.Row="1" Visibility="Collapsed" />
-      <local:AlertsWorkspace x:Name="AlertPage" Grid.Row="1" Visibility="Collapsed" />
       <local:ParserWorkspace x:Name="ParserPage" Grid.Row="1" Visibility="Collapsed" />
      </Grid>
-     <Grid x:Name="WeChatAccountsPage" Grid.Row="2" Visibility="Collapsed" RowSpacing="16">
-      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <Grid ColumnSpacing="12">
-       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-       <StackPanel Spacing="8">
-        <TextBlock Text="选择要连接的微信，群与记录按账号分别保存。" FontSize="14" Foreground="#667085" TextWrapping="Wrap"/>
-        <TextBlock x:Name="WeChatAccountStatus" Text="正在检测已打开的微信…" Foreground="#667085" FontSize="12" TextWrapping="Wrap"/>
-       </StackPanel>
-       <Button Grid.Column="1" Click="RefreshWeChatAccountsClick" VerticalAlignment="Top" Background="White" BorderBrush="#C7D2D9"><StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Refresh" Width="16"/><TextBlock Text="刷新微信"/></StackPanel></Button>
-      </Grid>
-      <Border Grid.Row="1" Background="White" BorderBrush="#D6DFDD" BorderThickness="1" CornerRadius="6" Padding="16">
-       <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <StackPanel Spacing="6"><TextBlock x:Name="WeChatSelectionSummary" Text="请选择要连接的微信" FontWeight="SemiBold" FontSize="16"/><TextBlock x:Name="WeChatSelectionDetail" Text="确认登录身份后，加载该账号的监控设置。" TextWrapping="Wrap" Foreground="#667085" FontSize="13"/></StackPanel>
-        <Button Grid.Column="1" Content="前往监控名单" Tag="monitors" Click="WorkspaceRouteClick" VerticalAlignment="Center" Background="White" BorderBrush="#C7D2D9"/>
-       </Grid>
-      </Border>
-      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><StackPanel Spacing="14">
-       <TextBlock x:Name="WeChatClientCount" Text="可连接的微信" FontSize="18" FontWeight="SemiBold"/>
-       <TextBlock x:Name="WeChatAccountsEmpty" Text="没有检测到可访问的微信主进程，请先打开电脑版微信。" Visibility="Collapsed" Foreground="#667085" TextWrapping="Wrap" Margin="16"/>
-       <ListView x:Name="WeChatAccountsList" SelectionMode="None" IsItemClickEnabled="False" HorizontalContentAlignment="Stretch" ItemContainerStyle="{StaticResource MessageTableItemStyle}" Background="Transparent" AutomationProperties.Name="可选择的微信客户端" ScrollViewer.VerticalScrollBarVisibility="Disabled">
-        <ListView.ItemTemplate><DataTemplate>
-         <Border Background="{Binding CardBackground}" BorderBrush="{Binding CardBorder}" BorderThickness="1" CornerRadius="6" Padding="18" Margin="0,0,0,12">
-          <Grid ColumnSpacing="16" MinHeight="76"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-           <Border Width="52" Height="52" Background="{Binding IconBackground}" CornerRadius="10" VerticalAlignment="Center"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE8F2;" FontSize="26" Foreground="#00865D"/></Border>
-           <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" Spacing="12"><TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"/><Border Background="{Binding IconBackground}" CornerRadius="4" Padding="6,2"><TextBlock Text="{Binding StateLabel}" FontSize="12" Foreground="#52665B"/></Border></StackPanel>
-            <TextBlock Text="{Binding Metadata}" TextWrapping="Wrap" Foreground="#4B5563" FontSize="13"/>
-            <TextBlock Text="{Binding Status}" Foreground="#667085" TextWrapping="Wrap" FontSize="12"/>
-           </StackPanel>
-           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-            <TextBlock Text="● 已连接" Foreground="#00865D" FontWeight="SemiBold" Visibility="{Binding ConnectedVisibility}" VerticalAlignment="Center"/>
-            <Button Content="{Binding ConnectLabel}" Tag="{Binding Process}" IsEnabled="{Binding CanConnect}" Visibility="{Binding ActionVisibility}" Click="ConnectWeChatClick" Style="{StaticResource AccentButtonStyle}" MinWidth="104"/>
-            <Button Content="定位窗口" Tag="{Binding Process}" Click="LocateWeChatClick" MinWidth="96" Background="White" BorderBrush="#C7D2D9"/>
-           </StackPanel>
-          </Grid>
-         </Border>
-        </DataTemplate></ListView.ItemTemplate>
-       </ListView>
-       <Expander x:Name="WeChatTechnicalExpander" Header="技术信息" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"><ScrollViewer MaxHeight="180"><TextBlock x:Name="WeChatTechnicalInfo" FontSize="12" TextWrapping="Wrap" Foreground="#667085" IsTextSelectionEnabled="True"/></ScrollViewer></Expander>
-      </StackPanel></ScrollViewer>
-      <Border Grid.Row="3" BorderBrush="#DCE4E7" BorderThickness="0,1,0,0" Padding="0,12,0,0"><TextBlock Text="所有统计数据仅保存在本机。" FontSize="12" Foreground="#667085"/></Border>
-     </Grid>
-     <local:MonitorWorkspace x:Name="MonitorPage" Grid.Row="2" Visibility="Collapsed" />
+
      <InfoBar x:Name="Notice" Grid.Row="3" IsOpen="False" IsClosable="True" Severity="Informational" Title="消息助手" />
     </Grid>
    </Grid>

@@ -27,12 +27,7 @@ $msixManifest=@'
  <Properties><DisplayName>消息助手 V__LABEL__</DisplayName><PublisherDisplayName>Personal Tools</PublisherDisplayName><Logo>Assets\StoreLogo.png</Logo></Properties>
  <Resources><Resource Language="zh-CN"/><Resource Language="en-US"/></Resources>
  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.19045.0"/></Dependencies>
- <Applications><Application Id="App" Executable="MessageAssistant.exe" EntryPoint="Windows.FullTrustApplication"><uap:VisualElements DisplayName="消息助手 V__LABEL__" Description="本地消息管理、识别与人工复核；真实接入待验收" BackgroundColor="#178462" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/>
- <Extensions>
-  <desktop:Extension Category="windows.toastNotificationActivation"><desktop:ToastNotificationActivation ToastActivatorCLSID="E49DC158-6876-4C28-A83C-F84F27C7A19F"/></desktop:Extension>
-  <com:Extension Category="windows.comServer"><com:ComServer><com:ExeServer Executable="MessageAssistant.exe" DisplayName="消息助手提醒" Arguments="----AppNotificationActivated:"><com:Class Id="E49DC158-6876-4C28-A83C-F84F27C7A19F" DisplayName="消息助手提醒"/></com:ExeServer></com:ComServer></com:Extension>
-  <desktop:Extension Category="windows.startupTask" Executable="MessageAssistant.exe" EntryPoint="Windows.FullTrustApplication"><desktop:StartupTask TaskId="WeChatMessageAssistant" Enabled="false" DisplayName="消息助手"/></desktop:Extension>
- </Extensions></Application></Applications>
+ <Applications><Application Id="App" Executable="MessageAssistant.exe" EntryPoint="Windows.FullTrustApplication"><uap:VisualElements DisplayName="统计助手 V__LABEL__" Description="手动粘贴信息，本地识别、核对与统计" BackgroundColor="#178462" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/></Application></Applications>
  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
 </Package>
 '@
@@ -43,6 +38,6 @@ $msixPackage=Join-Path $msixOutput ('MessageAssistant-v'+$msixLabel+'-unsigned.m
 if($LASTEXITCODE -ne 0){Get-Content -LiteralPath (Join-Path $msixOutput 'makeappx.log') -Tail 25;throw 'MSIX packaging/manifest validation failed.'}
 [pscustomobject]@{Success=$true;Package=$msixPackage;Sha256=(Get-FileHash -LiteralPath $msixPackage).Hash;Signed=$false;Installed=$false;CertificateCreatedOrTrusted=$false;AppHashes=[pscustomobject]@{Exe=(Get-FileHash -LiteralPath (Join-Path $msixApp 'MessageAssistant.exe')).Hash;Dll=(Get-FileHash -LiteralPath (Join-Path $msixApp 'MessageAssistant.dll')).Hash}}|ConvertTo-Json | Set-Content -LiteralPath (Join-Path $msixOutput 'build-report.json') -Encoding utf8
 $msixReportFile=Join-Path $msixOutput 'build-report.json';$msixReport=Get-Content -LiteralPath $msixReportFile -Raw|ConvertFrom-Json
-foreach($component in @('Core','Storage','Receiving')){$msixReport.AppHashes|Add-Member -NotePropertyName $component -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $msixApp ('MessageAssistant.'+$component+'.dll'))).Hash -Force}
+foreach($component in @('Core','Storage')){$msixReport.AppHashes|Add-Member -NotePropertyName $component -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $msixApp ('MessageAssistant.'+$component+'.dll'))).Hash -Force}
 $msixReport|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $msixReportFile -Encoding utf8
 Complete-PackageStorage -Kind Msix -Directory $msixOutput -KeepIntermediates:$KeepIntermediates | ConvertTo-Json -Depth 6

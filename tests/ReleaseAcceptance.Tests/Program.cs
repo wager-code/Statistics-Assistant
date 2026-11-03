@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using MessageAssistant.Core;
 using MessageAssistant.Storage;
-using MessageAssistant.Receiving;
+
 using Microsoft.Data.Sqlite;
 using System.Diagnostics;
 
@@ -56,7 +56,7 @@ try
     Check(File.Exists(preserved)&&store.Stats().Total==saved,"restore data and preserve pre-restore backup");
     Check(!store.AutoReceiveConfiguredGroups()&&store.MonitorTargets().Single().IsEnabled,"restored intent retained but auto reception off");
     string resumedBackup=store.RestoreBackup(backup,resumeConfiguredReception:true);
-    Check(store.AutoReceiveConfiguredGroups()&&store.MonitorTargets().Single().IsEnabled&&File.Exists(resumedBackup),"normal UI restore resumes saved enabled groups without another switch");
+    Check(store.AutoReceiveConfiguredGroups()&&store.MonitorTargets().Single().IsEnabled&&File.Exists(resumedBackup),"legacy restore flag remains compatible with historical backups");
     store.SaveAutoReceiveConfiguredGroups(false);
     Check(store.Memories().Count==1,"restore human experience");
     var old=new MessageStore(preserved);Check(old.Stats().Total==saved+1,"rollback backup includes prior newer record");
@@ -69,49 +69,18 @@ try
     Check(WorkspaceLocation.Resolve(root,Path.Combine(root,"profile"),false)!=WorkspaceLocation.Resolve(root,Path.Combine(root,"profile"),true),"installed and portable data separated");
     cases.Add(new{Case="BackupRestore",Passed=true});
 
-    var liveStore=new MessageStore(Path.Combine(root,"native-fixture.db"));var live=new MessageService(liveStore);
-    var target=liveStore.SaveMonitor(new(ConversationKind.Group,"fixture@chatroom","合成批量群",MonitorPreference.Enabled),null);
-    var closed=liveStore.SaveMonitor(new(ConversationKind.Group,"closed@chatroom","合成关闭群"),null);
-    var now=DateTimeOffset.UtcNow;var plan=new GroupMonitorPlan(now.AddSeconds(-1));var selection=plan.Reconcile(liveStore.MonitorTargets(),true,now);
-    var scope=new NativeCaptureScope(selection.Session,target.TargetId,selection.Groups[0].Epoch,selection.Groups[0].SinceUnix);
-    ulong id=1000;int duplicates=0;
-    foreach(string scenario in new[]{"normal-fixture","muted-fixture","other-chat-fixture"})
-    {
-        for(int i=0;i<20;i++)
-        {
-            var input=new NativeMessageInput(scope.Session,scope.RoomId,scope.Epoch,id++,(uint)now.ToUnixTimeSeconds(),0x7bff,i%3==0?"普通合成消息":"49/20",now);
-            Check(live.SubmitNative(input,scope).Decision==NativeSubmitDecision.Added,"batch insertion");
-            if(i%2==0){Check(live.SubmitNative(input,scope).Decision==NativeSubmitDecision.Duplicate,"batch duplicate");duplicates++;}
-            Check(live.SubmitNative(input with{RoomId=closed.TargetId},scope with{RoomId=closed.TargetId}).Decision==NativeSubmitDecision.NotAuthorized,"closed group isolation");
-        }
-    }
-    Check(liveStore.Stats().Total==60&&liveStore.Stats().Recognized==39&&duplicates==30,"60 batch fixtures aggregate truthfully");
-    Check(liveStore.Query(limit:-1).Where(x=>x.IsRecognized).All(x=>x.ClassificationMarket=="澳门")&&liveStore.GetOverviewWorkspace(new(null,"default Macau",Market:"澳门")).Numbers.NumberAmount==780,"unmarked native-input fixtures persist and filter as Macau");
-    Check(liveStore.GetOverviewWorkspace(new(null,"all")).Numbers.NumberAmount==780,"batch amount no duplicate count");
-    for(int i=0;i<1000;i++)live.SubmitNative(new(scope.Session,scope.RoomId,scope.Epoch,id++,(uint)now.ToUnixTimeSeconds(),0x7bff,"01/1",now),scope);
-    Check(liveStore.Stats().Total==1060&&liveStore.GetOverviewWorkspace(new(null,"all")).Numbers.NumberAmount==1780,"1000 message stress exceeds UI row cap");
-    var restartedStore=new MessageStore(liveStore.DatabasePath);Check(restartedStore.Stats().Total==1060&&restartedStore.MonitorTargets().Single(x=>x.TargetId==target.TargetId).IsEnabled,"reopen retains records and monitored group only");
-    var restarted=new GroupMonitorPlan(now.AddMinutes(1));var newSelection=restarted.Reconcile(restartedStore.MonitorTargets(),true,now.AddMinutes(1));
-    var historical=new IdentityPreviewFrame(newSelection.Session,1,target.TargetId,newSelection.Groups[0].Epoch,id++,(uint)now.ToUnixTimeSeconds(),0x7bff,"01/1");
-    Check(restarted.Inspect(historical,now.AddMinutes(1))==IdentityDecision.Historical,"restart excludes old messages");
-    liveStore.ClearMessages();Check(liveStore.Stats().Total==0&&liveStore.GetOverviewWorkspace(new(null,"all")).Numbers.NumberAmount==0,"delete clears aggregate amount");
-    Check(live.SubmitNative(new(scope.Session,scope.RoomId,scope.Epoch,1000,(uint)now.ToUnixTimeSeconds(),0x7bff,"普通合成消息",now),scope).Decision==NativeSubmitDecision.DeletedReplay,"deleted stable ID cannot resurrect");
-    var status=new ReceptionStatus(ReceptionPhase.Faulted,"fixture",0,1060,30,now);Check(status.CanRetry&&status.Counts.Contains("1060"),"fault status allows retry and shows counters");Check(!(status with{Phase=ReceptionPhase.Receiving}).CanRetry,"active receiver not double-startable");
-    cases.Add(new{Case="NativeBatchAndStress",Messages=1060,DuplicateDeliveries=30,Passed=true,SyntheticOnly=true,RealMutedOrOtherChatVerified=false});
-    var concurrentStore=new MessageStore(Path.Combine(root,"concurrent.db"));var concurrent=new MessageService(concurrentStore);
-    concurrentStore.SaveMonitor(new(ConversationKind.Group,"concurrent@chatroom","合成并发群",MonitorPreference.Enabled),null);
-    var concurrentScope=new NativeCaptureScope(Guid.NewGuid(),"concurrent@chatroom",1,(uint)now.AddSeconds(-1).ToUnixTimeSeconds());
+    var concurrentStore=new MessageStore(Path.Combine(root,"concurrent.db"));
     var writers=Enumerable.Range(0,4).Select(_=>new MessageService(new MessageStore(concurrentStore.DatabasePath))).ToArray();
     int concurrentAdds=0,concurrentDuplicates=0;
     await Task.WhenAll(Enumerable.Range(0,4).Select(worker=>Task.Run(()=>{
         for(int i=0;i<300;i++){
-            var input=new NativeMessageInput(concurrentScope.Session,concurrentScope.RoomId,concurrentScope.Epoch,(ulong)(100000+worker*300+i),(uint)now.ToUnixTimeSeconds(),0x7bff,"01/1",now);
-            if(writers[worker].SubmitNative(input,concurrentScope).Decision==NativeSubmitDecision.Added)Interlocked.Increment(ref concurrentAdds);
-            if(writers[worker].SubmitNative(input,concurrentScope).Decision==NativeSubmitDecision.Duplicate)Interlocked.Increment(ref concurrentDuplicates);
+            var draft=writers[worker].PreviewPaste("01/1","SYNTHETIC "+worker,true);
+            if(!writers[worker].CommitPaste(draft).Single().Duplicate)Interlocked.Increment(ref concurrentAdds);
+            if(writers[worker].CommitPaste(draft).Single().Duplicate)Interlocked.Increment(ref concurrentDuplicates);
         }
     })));
-    Check(concurrentAdds==1200&&concurrentDuplicates==1200&&concurrentStore.Stats().Total==1200&&concurrentStore.GetOverviewWorkspace(new(null,"concurrent")).Numbers.NumberAmount==1200,"parallel commits retain exactly one stable identity and amount");
-    cases.Add(new{Case="ConcurrentSQLite",Writers=4,Messages=1200,Duplicates=1200,Passed=true});
+    Check(concurrentAdds==1200&&concurrentDuplicates==1200&&concurrentStore.Stats().Total==1200&&concurrentStore.GetOverviewWorkspace(new(null,"concurrent")).Numbers.NumberAmount==1200,"parallel manual batch confirmation is idempotent and preserves amount");
+    cases.Add(new{Case="ConcurrentManualSQLite",Writers=4,Messages=1200,Duplicates=1200,Passed=true});
     var crashStore=new MessageStore(Path.Combine(root,"crash-fixture.db"));var crashService=new MessageService(crashStore);var baseline=crashService.Submit("01/10","SYNTHETIC",MessageOrigin.ManualInput).Message;
     File.WriteAllText(Path.Combine(root,".crash-test-owner"),"owned synthetic SQLite recovery fixture");
     string childExecutable=Environment.ProcessPath??throw new InvalidOperationException("Test host path missing");

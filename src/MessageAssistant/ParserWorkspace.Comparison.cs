@@ -11,7 +11,7 @@ public sealed partial class ParserWorkspace
  {
   try{await ShowComparisonAsync();}
   catch(OperationCanceledException){Status.Text="对比已取消。";}
-  catch(Exception ex){Status.Text="对比失败："+MessageAssistant.Receiving.MonitoringError.Describe(ex);}
+  catch(Exception ex){Status.Text="对比失败："+"操作失败（0x"+ex.HResult.ToString("X8")+"）";}
  }
  private async Task ShowComparisonAsync()
  {

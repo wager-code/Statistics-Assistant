@@ -1,1 +1,0 @@
-namespace MessageAssistant.Receiving;public static class ConfiguredMonitorManifest {public const string ExeSha256="1D9DC3D4475A8D739352E8DF02FE7C06C8620D49E00ACE23E498A76441D18FC8";public const string DllSha256="D1B99D753853199E8C020FF33FF5AE93EC47DD54032478B0C37329E34C8CBE3B";}

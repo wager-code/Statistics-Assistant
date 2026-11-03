@@ -45,7 +45,7 @@ try{
  $setupReport.Success=$true
  $setupReport|Add-Member -NotePropertyName EmbeddedVerification -NotePropertyValue $setupEmbedded -Force
  $setupReport|Add-Member -NotePropertyName AppHashes -NotePropertyValue ([pscustomobject]@{Exe=(Get-FileHash -LiteralPath (Join-Path $setupApp 'MessageAssistant.exe')).Hash;Dll=(Get-FileHash -LiteralPath (Join-Path $setupApp 'MessageAssistant.dll')).Hash}) -Force
- foreach($component in @('Core','Storage','Receiving')){$setupReport.AppHashes|Add-Member -NotePropertyName $component -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $setupApp ('MessageAssistant.'+$component+'.dll'))).Hash -Force}
+ foreach($component in @('Core','Storage')){$setupReport.AppHashes|Add-Member -NotePropertyName $component -NotePropertyValue (Get-FileHash -LiteralPath (Join-Path $setupApp ('MessageAssistant.'+$component+'.dll'))).Hash -Force}
  $setupReport|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $setupOutput 'build-report.json') -Encoding utf8
  $setupCompleted=Complete-PackageStorage -Kind Installer -Directory $setupOutput -KeepIntermediates:$KeepIntermediates
  if(-not $KeepIntermediates){$setupCacheRemoved=Clear-ProjectBuildCaches @('src/MessageAssistant.Setup') -IncludeObjects}

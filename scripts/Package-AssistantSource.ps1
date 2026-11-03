@@ -8,7 +8,7 @@ $zipPath = Join-Path $projectPath ('artifacts\' + $Name)
 if (Test-Path -LiteralPath $zipPath) { throw 'Archive exists; choose another name.' }
 $rootFiles = @('.gitignore','AGENTS.md','Directory.Build.props','global.json','NuGet.Config','README.md','WeChatNotificationAssistant.sln','design-qa.md')
 $files = @($rootFiles | ForEach-Object { Get-Item -LiteralPath (Join-Path $projectPath $_) })
-foreach ($folder in @('src','tests','scripts','docs','third_party','samples')) { $files += @(Get-ChildItem -LiteralPath (Join-Path $projectPath $folder) -Recurse -File) }
+foreach ($folder in @('src','tests','scripts','docs','samples')) { $files += @(Get-ChildItem -LiteralPath (Join-Path $projectPath $folder) -Recurse -File) }
 $zip = [IO.Compression.ZipFile]::Open($zipPath,[IO.Compression.ZipArchiveMode]::Create)
 try {
  foreach ($file in $files) {

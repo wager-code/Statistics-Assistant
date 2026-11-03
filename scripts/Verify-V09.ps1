@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$ApplicationDirectory,[switch]$SkipManaged,[switch]$IncludeAudit,[switch]$IncludeAccounts,[string]$OutputDirectory,[switch]$KeepBuildCache)
+param([Parameter(Mandatory)][string]$ApplicationDirectory,[switch]$SkipManaged,[string]$OutputDirectory,[switch]$KeepBuildCache)
 $ErrorActionPreference='Stop';$verifyRoot=Split-Path -Parent $PSScriptRoot
 $verifyApp=[IO.Path]::GetFullPath($ApplicationDirectory);if(-not $verifyApp.StartsWith($verifyRoot+'\artifacts\',[StringComparison]::OrdinalIgnoreCase)){throw 'Verify only an isolated build under artifacts.'}
 . (Join-Path $PSScriptRoot 'Build-Storage.ps1')
@@ -15,18 +15,19 @@ if(Test-Path -LiteralPath $verifyRun){
 [IO.File]::WriteAllText((Join-Path $verifyRun '.fixture-owner'),'MessageAssistant synthetic verification')
 $verifyResults=[Collections.Generic.List[object]]::new()
 $verifyHashes=@{}
-foreach($verifyFile in @('MessageAssistant.exe','MessageAssistant.dll','MessageAssistant.Core.dll','MessageAssistant.Storage.dll','MessageAssistant.Receiving.dll')){$verifyHashes[$verifyFile]=(Get-FileHash -LiteralPath (Join-Path $verifyApp $verifyFile)).Hash}
-$verifyCacheProjects=@('src/MessageAssistant.Core','src/MessageAssistant.Storage','src/MessageAssistant.Receiving')+@(Get-ChildItem (Join-Path $verifyRoot 'tests') -Directory|Where-Object {Test-Path (Join-Path $_.FullName ($_.Name+'.csproj'))}|ForEach-Object {'tests/'+$_.Name})
+foreach($verifyFile in @('MessageAssistant.exe','MessageAssistant.dll','MessageAssistant.Core.dll','MessageAssistant.Storage.dll')){$verifyHashes[$verifyFile]=(Get-FileHash -LiteralPath (Join-Path $verifyApp $verifyFile)).Hash}
+$verifyCacheProjects=@('src/MessageAssistant.Core','src/MessageAssistant.Storage')+@(Get-ChildItem (Join-Path $verifyRoot 'tests') -Directory|Where-Object {Test-Path (Join-Path $_.FullName ($_.Name+'.csproj'))}|ForEach-Object {'tests/'+$_.Name})
 if(-not $SkipManaged){Register-ProjectBuildCaches $verifyCacheProjects}
 Push-Location $verifyRoot
 try{
+ & (Join-Path $verifyRoot 'tests/ManualOnly.Tests.ps1')
  if(-not $SkipManaged){& pwsh -NoProfile -File tests/BuildStorage.Tests.ps1;if($LASTEXITCODE -ne 0){throw 'Storage lifecycle checks failed.'}}
- if(-not $SkipManaged){foreach($verifyTest in @('MessageAssistant.Tests','MessageAssistant.Receiving.Tests','IdentityPreview.Tests','NativeIdentityPolicy.Tests','MonitorTargets.Tests','GroupMonitorProtocol.Tests','GroupMonitorPlan.Tests','NativeStorage.Tests','ReleaseAcceptance.Tests','Setup.Tests','RecordAudit.Tests')){
+ if(-not $SkipManaged){foreach($verifyTest in @('MessageAssistant.Tests','RecordAudit.Tests','ReleaseAcceptance.Tests','Setup.Tests')){
   $verifyLog=Join-Path $verifyRun ($verifyTest+'.log');& dotnet run --project ('tests/'+$verifyTest) -p:RestorePackagesPath="$verifyRoot\packages" *> $verifyLog
   if($LASTEXITCODE -ne 0){Get-Content -LiteralPath $verifyLog -Tail 25;throw ($verifyTest+' failed.')}
   $verifyResults.Add([pscustomobject]@{Test=$verifyTest;Success=$true;SyntheticOnly=$true});Write-Output ($verifyTest+' passed')
  }}
- $verifyModes=@('native-workflow','data-workflow','monitor','receive','general','paste-workflow');if($IncludeAudit){$verifyModes+= 'audit-workflow'};if($IncludeAccounts){$verifyModes+='account-workflow'}
+ $verifyModes=@('paste-workflow')
  foreach($verifyMode in $verifyModes){
   $verifyCase=Join-Path $verifyRun $verifyMode
   # Only reset this script's isolated fixture data. Never reuse real user data.

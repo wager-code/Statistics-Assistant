@@ -2,13 +2,6 @@
  <PropertyGroup>
   <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
   <Version>0.10.1</Version>
-  <ConfiguredReceiverArtifacts Condition="'$(ConfiguredReceiverArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeConfiguredGroupMonitor-v08</ConfiguredReceiverArtifacts>
-  <GroupResponseArtifacts Condition="'$(GroupResponseArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeGroupDiscovery</GroupResponseArtifacts>
-  <GroupUiArtifacts Condition="'$(GroupUiArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeGroupDiscoveryUi</GroupUiArtifacts>
-  <GroupSessionArtifacts Condition="'$(GroupSessionArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeGroupSessionDiscovery</GroupSessionArtifacts>
-  <IdentityArtifacts Condition="'$(IdentityArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeIdentityPreview-v072</IdentityArtifacts>
-  <PreviewHostArtifacts Condition="'$(PreviewHostArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeTargetPreview-cachefix</PreviewHostArtifacts>
-  <NativeReceiverArtifacts Condition="'$(NativeReceiverArtifacts)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\NativeGroupReceiver-v06</NativeReceiverArtifacts>
   <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion><RootNamespace>MessageAssistant</RootNamespace>
   <ApplicationManifest>app.manifest</ApplicationManifest><Platforms>x64</Platforms><Platform Condition="'$(Platform)' == ''">x64</Platform>
   <RuntimeIdentifier>win-x64</RuntimeIdentifier><UseWinUI>true</UseWinUI><EnableMsixTooling>true</EnableMsixTooling>
@@ -17,19 +10,6 @@
  <ItemGroup>
   <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260804001"/><PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948"/>
   <ProjectReference Include="..\MessageAssistant.Storage\MessageAssistant.Storage.csproj"/>
-  <ProjectReference Include="..\MessageAssistant.Receiving\MessageAssistant.Receiving.csproj"/>
-  <Content Include="..\..\third_party\minhook\LICENSE.txt" Link="licenses\MinHook-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
-  <Content Include="$(NativeReceiverArtifacts)\NativeGroupReceiver.dll" Link="NativeGroupReceiver.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NativeReceiverArtifacts)\NativeGroupReceiver.dll')"/>
-  <Content Include="$(NativeReceiverArtifacts)\NativeReceiverLab.exe" Link="NativeReceiverLab.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NativeReceiverArtifacts)\NativeReceiverLab.exe')"/>
-  <Content Include="$(PreviewHostArtifacts)\NativeTargetPreview.exe" Link="NativeTargetPreview.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(PreviewHostArtifacts)\NativeTargetPreview.exe')"/>
-  <Content Include="$(PreviewHostArtifacts)\NativeGroupNamePipeline.dll" Link="NativeGroupNamePipeline.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(PreviewHostArtifacts)\NativeGroupNamePipeline.dll')"/>
-  <Content Include="$(GroupResponseArtifacts)\NativeGroupDiscovery.dll" Link="NativeGroupDiscovery.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(GroupResponseArtifacts)\NativeGroupDiscovery.dll')"/>
-  <Content Include="$(GroupUiArtifacts)\NativeGroupDiscoveryUi.dll" Link="NativeGroupDiscoveryUi.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(GroupUiArtifacts)\NativeGroupDiscoveryUi.dll')"/>
-  <Content Include="$(GroupSessionArtifacts)\NativeGroupSessionDiscovery.dll" Link="NativeGroupSessionDiscovery.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(GroupSessionArtifacts)\NativeGroupSessionDiscovery.dll')"/>
   <Manifest Include="$(ApplicationManifest)"/>
-  <Content Include="$(ConfiguredReceiverArtifacts)\NativeIdentityProbe.exe" Link="group-receiver\NativeIdentityProbe.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(ConfiguredReceiverArtifacts)\NativeIdentityProbe.exe')"/>
-  <Content Include="$(ConfiguredReceiverArtifacts)\NativeGroupReceiverV08.dll" Link="group-receiver\NativeGroupReceiverV08.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(ConfiguredReceiverArtifacts)\NativeGroupReceiverV08.dll')"/>
-  <Content Include="$(IdentityArtifacts)\NativeIdentityProbe.exe" Link="identity-validation\NativeIdentityProbe.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(IdentityArtifacts)\NativeIdentityProbe.exe')"/>
-  <Content Include="$(IdentityArtifacts)\NativeGroupReceiverV08.dll" Link="identity-validation\NativeGroupReceiverV08.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(IdentityArtifacts)\NativeGroupReceiverV08.dll')"/>
  </ItemGroup>
 </Project>

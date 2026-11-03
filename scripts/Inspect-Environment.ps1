@@ -8,6 +8,5 @@ $visualStudio = if (Test-Path $locator) { (& $locator -all -products '*' -format
     Dotnet = @(& dotnet --info)
     VisualStudio = @($visualStudio)
     WindowsSdkIncludes = @(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
-    StartMenuWeChatCandidates = @(Get-StartApps | Where-Object { $_.Name -match '微信|WeChat|Weixin' })
-    Note = 'Read-only environment inspection. No notification access, no WeChat message or database reads.'
+    Note = 'Read-only build environment inspection.'
 } | ConvertTo-Json -Depth 6

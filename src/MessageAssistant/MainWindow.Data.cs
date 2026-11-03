@@ -37,7 +37,7 @@ public sealed partial class MainWindow
     public async Task<object> RunDataWorkflowSmokeAsync(string directory)
     {
         if(!Root.IsLoaded){var ready=new TaskCompletionSource();RoutedEventHandler? loaded=null;loaded=(_,_)=>{Root.Loaded-=loaded;ready.TrySetResult();};Root.Loaded+=loaded;await ready.Task;}
-        if(captureEnabled||Store.Stats().Total!=0)throw new InvalidOperationException("Data smoke needs isolated empty data and no live receiver.");
+        if(Store.Stats().Total!=0)throw new InvalidOperationException("Data smoke needs isolated empty data and no live receiver.");
         SelectPage("data");await LoadImportPreviewAsync(".txt",System.Text.Encoding.UTF8.GetBytes("49/20\n普通合成文字"));
         if(Store.Stats().Total!=0||!CommitImportButton.IsEnabled)throw new InvalidOperationException("Import preview wrote data or failed.");
         CommitImportClick(this,new RoutedEventArgs());
@@ -46,14 +46,14 @@ public sealed partial class MainWindow
         if(Store.Stats().Total!=2)throw new InvalidOperationException("Import UI duplicate failed.");
         string backup=Path.Combine(directory,"synthetic-backup.db");Store.Backup(backup);
         Service.Submit("11/30","合成后续输入",MessageOrigin.Synthetic);
-        await StopForDataRestoreAsync();string prior=Store.RestoreBackup(backup);MonitorPage.Configure(Store);UpdateCounts();
+        string prior=Store.RestoreBackup(backup);UpdateCounts();
         if(Store.Stats().Total!=2||Store.AutoReceiveConfiguredGroups()||!File.Exists(prior))throw new InvalidOperationException("Restore UI workflow failed.");
         PageSubtitle.Text="合成数据验收：导入预览 → 去重入库 → 备份恢复；真实接收关闭。";
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1380,1100));await Task.Delay(160);await CaptureRootAsync(directory,"data-workflow-wide.png");
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1040,1100));await Task.Delay(160);await CaptureRootAsync(directory,"data-workflow-compact.png");
         SelectPage("overview");await RefreshOverviewAsync();
         if(_numberBoardSnapshot?.NumberAmount!=20)throw new InvalidOperationException("Restored overview mismatch.");
-        return new{Success=true,SyntheticOnly=true,LiveReceiverEnabled=captureEnabled,PreviewWithoutWrite=true,Imported=2,DuplicateReimportCountedOnce=true,RestorePreservedPreviousDatabase=true,AutoReceiveAfterRestore=false,NumberAmount=20};
+        return new{Success=true,SyntheticOnly=true,LiveReceiverEnabled=false,PreviewWithoutWrite=true,Imported=2,DuplicateReimportCountedOnce=true,RestorePreservedPreviousDatabase=true,AutoReceiveAfterRestore=false,NumberAmount=20};
     }
     private void CommitImportClick(object sender,RoutedEventArgs e)=>Run(()=>
     {
@@ -68,20 +68,19 @@ public sealed partial class MainWindow
         {
             var file=await OpenPicker(".db").PickSingleFileAsync();if(file is null)return;
             if(!await ConfirmRestoreAsync(file.Path))return;
-            await StopForDataRestoreAsync();
+
             string preserved;
-            try{preserved=Store.RestoreBackup(file.Path,resumeConfiguredReception:captureEnabled);}
-            finally{if(!_manualEntry)ResumeAlerts();if(captureEnabled){Store.SaveAutoReceiveConfiguredGroups(true);_ = PollCaptureAsync();}}
-            MonitorPage.Configure(Store);ParserPage.Configure(Store);ParserPage.Reload();UpdateCounts();RefreshRules();_selectedId=null;_lastSavedId=null;ClearInspector();importRows=null;CommitImportButton.IsEnabled=false;ImportPreviewList.ItemsSource=null;
+            preserved=Store.RestoreBackup(file.Path,resumeConfiguredReception:false);
+            ParserPage.Configure(Store);ParserPage.Reload();UpdateCounts();RefreshRules();_selectedId=null;_lastSavedId=null;ClearInspector();importRows=null;CommitImportButton.IsEnabled=false;ImportPreviewList.ItemsSource=null;
             if(_manualEntry){var sessions=Store.ManualSessions();SelectManualSession(sessions.FirstOrDefault(x=>x.Id==Store.ActiveManualSession())??sessions.FirstOrDefault());}
-            Show((_manualEntry?"恢复完成，本地记录已载入。恢复前的数据已保存到：":"恢复完成，正在自动连接已开启的群。恢复前的数据已保存到：")+preserved);
+            Show("恢复完成，本地记录已载入。恢复前的数据已保存到："+preserved);
         }
         catch(Exception ex){Show(ex is ArgumentException or InvalidOperationException or InvalidDataException?ex.Message:$"恢复未完成（0x{ex.HResult:X8}）；请保留原数据库和备份。",true);}
     }
     private async Task<bool> ConfirmRestoreAsync(string path)
     {
             long rows=await Task.Run(()=>Store.InspectBackup(path));
-            var panel=new StackPanel{Spacing=14};panel.Children.Add(new TextBlock{Text=Path.GetFileName(path),FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});panel.Children.Add(new TextBlock{Text=$"文件时间　{TimeZoneInfo.ConvertTime(new DateTimeOffset(File.GetLastWriteTimeUtc(path)),OverviewTime.Zone):yyyy-MM-dd HH:mm}\n所属账号　已通过当前工作区校验\n消息数量　{rows}条",TextWrapping=TextWrapping.Wrap});panel.Children.Add(new InfoBar{IsOpen=true,IsClosable=false,Severity=InfoBarSeverity.Warning,Message="恢复前自动备份当前数据，并暂时停止接收。"});panel.Children.Add(new TextBlock{Text="恢复后按保存的监控开关重新连接。",TextWrapping=TextWrapping.Wrap});
+            var panel=new StackPanel{Spacing=14};panel.Children.Add(new TextBlock{Text=Path.GetFileName(path),FontWeight=Microsoft.UI.Text.FontWeights.SemiBold});panel.Children.Add(new TextBlock{Text=$"文件时间　{TimeZoneInfo.ConvertTime(new DateTimeOffset(File.GetLastWriteTimeUtc(path)),OverviewTime.Zone):yyyy-MM-dd HH:mm}\n备份归属　已通过当前工作区校验\n消息数量　{rows}条",TextWrapping=TextWrapping.Wrap});panel.Children.Add(new InfoBar{IsOpen=true,IsClosable=false,Severity=InfoBarSeverity.Warning,Message="恢复前自动备份当前数据。"});panel.Children.Add(new TextBlock{Text="恢复后可继续粘贴录入和查看统计。",TextWrapping=TextWrapping.Wrap});
             var choice=await DialogPresentation.ShowAsync(new ContentDialog { XamlRoot=Root.XamlRoot,Title="恢复本地备份",Content=panel,PrimaryButtonText="备份当前库并恢复",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close });
             return choice==ContentDialogResult.Primary;
     }

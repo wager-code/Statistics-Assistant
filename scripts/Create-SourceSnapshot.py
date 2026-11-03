@@ -8,10 +8,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "local-only" / "source-upload"
 TOP = (".gitignore", "AGENTS.md", "Directory.Build.props", "global.json", "NuGet.Config", "README.md", "WeChatNotificationAssistant.sln", "design-qa.md")
-FOLDERS = ("src", "tests", "scripts", "docs", "third_party", "samples")
+FOLDERS = ("src", "tests", "scripts", "docs", "samples")
 SKIP = {"bin", "obj", "packages", "artifacts", "deliverables", "data", "test-data", "local-only", ".git", "__pycache__"}
 BLOCKED = {".exe", ".dll", ".obj", ".pdb", ".lib", ".exp", ".zip", ".7z", ".msix", ".msixbundle", ".pfx", ".p12", ".pem", ".key", ".cer", ".bak", ".log", ".pyc"}
-EXPERIMENT_DEFAULTS = {"scripts/Test-ConfiguredGroupControl.ps1", "src/MessageAssistant/IdentityValidationWorkspace.xaml", "src/MessageAssistant/ReceiveWorkspace.xaml", "src/MessageAssistant.Receiving/TargetPreviewProfile.cs", "src/NativeGroupReceiver/NativeProfile.h", "src/NativeIdentityProbe/Program.cs"}
+EXPERIMENT_DEFAULTS = set()
 
 def oid(kind, data):
     return hashlib.sha1(kind.encode() + b" " + str(len(data)).encode() + b"\0" + data).hexdigest()

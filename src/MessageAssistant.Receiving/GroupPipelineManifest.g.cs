@@ -1,1 +1,0 @@
-namespace MessageAssistant.Receiving;public static class GroupPipelineManifest {public const string DllSha256="5C80E2EE576E9B66FB9AECFF5CE2A4ED4A71829F66879509960A9B0F3222E750";}

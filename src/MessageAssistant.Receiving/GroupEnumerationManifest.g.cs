@@ -1,1 +1,0 @@
-namespace MessageAssistant.Receiving;public static class GroupEnumerationManifest {public const string DllSha256="971C15E1C0965C68EB7A62379D8DDA1E7F6739DE465F18C0D8C26948E5250468";}

@@ -21,7 +21,7 @@ public sealed partial class MainWindow
     public async Task<object> RunAuditWorkflowSmokeAsync(string directory)
     {
         if(!Root.IsLoaded){var ready=new TaskCompletionSource();Microsoft.UI.Xaml.RoutedEventHandler? loaded=null;loaded=(_,_)=>{Root.Loaded-=loaded;ready.TrySetResult();};Root.Loaded+=loaded;await ready.Task;}
-        if(captureEnabled||Store.Stats().Total!=0)throw new InvalidOperationException("Audit smoke requires isolated empty data and no live receiving.");
+        if(Store.Stats().Total!=0)throw new InvalidOperationException("Audit smoke requires isolated empty data and no live receiving.");
         Service.Submit("会议通知：合成分类样本","合成核对范围",MessageOrigin.Synthetic);
         Service.Submit("普通合成原始记录","合成核对范围",MessageOrigin.Synthetic);
         var target=Store.SaveMonitor(new(ConversationKind.Group,"audit_fixture@chatroom","合成核对范围",MonitorPreference.Enabled),null);
@@ -36,6 +36,6 @@ public sealed partial class MainWindow
         AuditPage.ShowDetailsForSmoke();await Task.Delay(200);await CaptureRootAsync(directory,"audit-details.png");
         var snapshot=Store.GetAuditSnapshot(new(null,"合成导出",IncludeSynthetic:true));
         await File.WriteAllBytesAsync(Path.Combine(directory,"synthetic-audit.xlsx"),RecordAuditExport.Workbook(snapshot));
-        return new{Success=true,SyntheticOnly=true,LiveReceiverEnabled=captureEnabled,Audit=result,Schema=3,SenderIdentityVerified=false,RawRecordsPreserved=Store.Stats().Total};
+        return new{Success=true,SyntheticOnly=true,LiveReceiverEnabled=false,Audit=result,Schema=3,SenderIdentityVerified=false,RawRecordsPreserved=Store.Stats().Total};
     }
 }
