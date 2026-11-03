@@ -19,7 +19,7 @@ foreach($msixFile in Get-ChildItem -LiteralPath $msixApp -Recurse -File){
  $msixDestination=Join-Path $msixStage $msixRelative;[void](New-Item -ItemType Directory -Path (Split-Path -Parent $msixDestination) -Force);Copy-Item -LiteralPath $msixFile.FullName -Destination $msixDestination
 }
 [void](New-Item -ItemType Directory -Path (Join-Path $msixStage 'Assets'))
-foreach($msixAsset in @('StoreLogo.png','Square150x150Logo.png','Square44x44Logo.png')){Copy-Item -LiteralPath (Join-Path $msixRoot ('src/NotificationProbe/Assets/'+$msixAsset)) -Destination (Join-Path $msixStage ('Assets/'+$msixAsset))}
+foreach($msixAsset in @('StoreLogo.png','Square150x150Logo.png','Square44x44Logo.png')){Copy-Item -LiteralPath (Join-Path $msixRoot ('src/MessageAssistant.Setup/Assets/'+$msixAsset)) -Destination (Join-Path $msixStage ('Assets/'+$msixAsset))}
 $msixManifest=@'
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10" xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap desktop com rescap">

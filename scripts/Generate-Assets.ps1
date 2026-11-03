@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$assetsPath = Join-Path $PSScriptRoot '..\src\NotificationProbe\Assets'
+$assetsPath = Join-Path $PSScriptRoot '..\src\MessageAssistant.Setup\Assets'
 New-Item -ItemType Directory -Path $assetsPath -Force | Out-Null
 foreach ($asset in @(@('StoreLogo.png',50), @('Square44x44Logo.png',44), @('Square150x150Logo.png',150))) {
     $size = [int]$asset[1]

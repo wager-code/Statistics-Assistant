@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net9.0-windows</TargetFramework><OutputType>Exe</OutputType><UseWPF>true</UseWPF></PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../../src/WeChatUiProbe/ObservationTracker.cs" Link="ObservationTracker.cs" />
-    <Compile Include="../../src/WeChatUiProbe/UiCapture.cs" Link="UiCapture.cs" />
-    <Compile Include="../../src/WeChatUiProbe/GroupHeaderPolicy.cs" Link="GroupHeaderPolicy.cs" />
-  </ItemGroup>
-</Project>
